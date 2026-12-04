@@ -1,5 +1,7 @@
-import "dotenv/config";
 import { z } from "zod";
+import { loadEnvironmentFiles } from "./load-env.js";
+
+loadEnvironmentFiles();
 
 const booleanFromString = z
   .enum(["true", "false"])

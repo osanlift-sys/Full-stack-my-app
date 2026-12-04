@@ -1,10 +1,28 @@
-import { assertRuntimeConfig, env } from "./config/env.js";
-import { logger } from "./utils/logger.js";
-
 let server;
 let prisma;
+let logger;
+
+function redactSecrets(text) {
+  let redacted = text;
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (
+      value &&
+      /(DATABASE_URL|SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|CREDENTIAL)/i.test(key)
+    ) {
+      redacted = redacted.replaceAll(value, "[REDACTED]");
+    }
+  }
+
+  return redacted.replace(
+    /(postgres(?:ql)?:\/\/)[^\s/@]+@/gi,
+    "$1[REDACTED]@"
+  );
+}
 
 try {
+  ({ logger } = await import("./utils/logger.js"));
+  const { assertRuntimeConfig, env } = await import("./config/env.js");
   assertRuntimeConfig();
   const [{ default: database }, { default: app }] = await Promise.all([
     import("./config/database.js"),
@@ -16,10 +34,16 @@ try {
     logger.info({ port: env.PORT, environment: env.NODE_ENV }, "Backend listening");
   });
 } catch (error) {
-  logger.fatal(
-    { errorCode: error.code || error.name },
-    "Backend startup failed. Check environment configuration and PostgreSQL availability."
-  );
+  const errorDetails = error instanceof Error
+    ? error.stack || `${error.name}: ${error.message}`
+    : String(error);
+  console.error(`Backend startup failed:\n${redactSecrets(errorDetails)}`);
+  if (logger) {
+    logger.fatal(
+      { errorName: error instanceof Error ? error.name : "UnknownError" },
+      "Backend startup failed."
+    );
+  }
   if (prisma) {
     await prisma.$disconnect().catch((disconnectError) => {
       logger.error(
