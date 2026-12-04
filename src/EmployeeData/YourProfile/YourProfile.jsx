@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { apiClient } from "../../api/apiClient";
+import { apiBaseUrl, apiClient } from "../../api/apiClient";
 import { syncAuthenticatedUser } from "../../Fetures/Inventory/authSlice";
 import UserAttendanceRecord from "../Component/UserAttendanceRecord";
 import styles from "./YourProfile.module.css";
@@ -30,7 +30,6 @@ function YourProfile() {
   const resolvePhotoUrl = (photoUrl) => {
     if (!photoUrl) return "";
     if (!photoUrl.startsWith("/uploads/")) return photoUrl;
-    const apiBaseUrl = import.meta.env?.VITE_API_BASE_URL;
     if (apiBaseUrl && /^https?:\/\//i.test(apiBaseUrl)) {
       return `${new URL(apiBaseUrl).origin}${photoUrl}`;
     }

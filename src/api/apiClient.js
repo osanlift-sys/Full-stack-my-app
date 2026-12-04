@@ -7,10 +7,20 @@ export function getApiErrorMessage(error) {
     : error?.message || "The request could not be completed.";
 }
 
-const baseURL =
+const configuredApiUrl =
   import.meta.env?.VITE_API_BASE_URL ||
+  import.meta.env?.VITE_API_URL ||
   globalThis.process?.env?.VITE_API_BASE_URL ||
-  "/api/v1";
+  globalThis.process?.env?.VITE_API_URL;
+
+function normalizeApiBaseUrl(value) {
+  const baseUrl = value?.trim().replace(/\/+$/, "");
+  if (!baseUrl) return "/api/v1";
+  return baseUrl.endsWith("/api/v1") ? baseUrl : `${baseUrl}/api/v1`;
+}
+
+export const apiBaseUrl = normalizeApiBaseUrl(configuredApiUrl);
+const baseURL = apiBaseUrl;
 const csrfClient = axios.create({ baseURL, withCredentials: true });
 
 export const apiClient = axios.create({
