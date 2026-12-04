@@ -31,7 +31,7 @@ const envSchema = z.object({
   COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   COOKIE_DOMAIN: optionalString,
   FRONTEND_BASE_URL: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    (value) => (typeof value === "string" ? value.trim() || undefined : value),
     z.string().url().optional()
   ),
   GOOGLE_CLIENT_ID: optionalString,
