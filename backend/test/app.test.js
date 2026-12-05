@@ -55,10 +55,24 @@ test("CSRF endpoint accepts FRONTEND_BASE_URL and issues cross-site cookies", as
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), "https://frontend.example");
   assert.equal(response.headers.get("access-control-allow-credentials"), "true");
+  assert.match(response.headers.get("cache-control"), /no-store/i);
   assert.equal(typeof body.csrfToken, "string");
   assert.ok(body.csrfToken);
   assert.match(cookie, /SameSite=None/i);
   assert.match(cookie, /; Secure/i);
+
+  const revalidatedResponse = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    headers: {
+      Origin: "https://frontend.example",
+      ...(response.headers.get("etag")
+        ? { "If-None-Match": response.headers.get("etag") }
+        : {}),
+    },
+  });
+  const revalidatedBody = await revalidatedResponse.json();
+
+  assert.equal(revalidatedResponse.status, 200);
+  assert.notEqual(revalidatedBody.csrfToken, body.csrfToken);
 });
 
 test("admin routes require an authenticated session", async () => {

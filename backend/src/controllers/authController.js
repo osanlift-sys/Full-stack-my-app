@@ -17,6 +17,7 @@ import {
 import { setCsrfCookie } from "../utils/authTokens.js";
 
 export function getCsrfToken(_req, res) {
+  res.set("Cache-Control", "no-store");
   res.status(200).json({ csrfToken: setCsrfCookie(res) });
 }
 
