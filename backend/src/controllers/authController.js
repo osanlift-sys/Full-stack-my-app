@@ -23,7 +23,7 @@ export function getCsrfToken(_req, res) {
 
 export async function registerEmployeeController(req, res) {
   const result = await registerEmployee(req.validatedBody, res);
-  res.status(result.directLogin ? 200 : 202).json(result);
+  res.status(result.directLogin ? 200 : 201).json(result);
 }
 
 export async function registerClientController(req, res) {

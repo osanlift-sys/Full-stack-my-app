@@ -46,6 +46,7 @@ const envSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().email().optional()
   ),
+  RESEND_API_KEY: optionalString,
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -90,10 +91,10 @@ export function assertRuntimeConfig() {
   }
   if (!env.FRONTEND_BASE_URL) missing.push("FRONTEND_BASE_URL");
   if (!env.GOOGLE_CLIENT_ID) missing.push("GOOGLE_CLIENT_ID");
-  if (!env.SMTP_HOST) missing.push("SMTP_HOST");
-  if (!env.SMTP_PORT) missing.push("SMTP_PORT");
   if (!env.SMTP_FROM) missing.push("SMTP_FROM");
-  if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+  if (!env.RESEND_API_KEY && !env.SMTP_HOST) missing.push("SMTP_HOST or RESEND_API_KEY");
+  if (!env.RESEND_API_KEY && !env.SMTP_PORT) missing.push("SMTP_PORT or RESEND_API_KEY");
+  if (!env.RESEND_API_KEY && Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
     missing.push("SMTP_USER and SMTP_PASSWORD must be configured together");
   }
   if (env.NODE_ENV === "production" && !env.COOKIE_SECURE) {

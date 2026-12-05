@@ -26,3 +26,34 @@ test("trims whitespace around FRONTEND_BASE_URL before URL validation", () => {
 
   assert.equal(result.status, 0, result.stderr);
 });
+
+test("Resend configuration allows startup without SMTP settings", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      "const { assertRuntimeConfig } = await import('./src/config/env.js'); assertRuntimeConfig();",
+    ],
+    {
+      cwd: backendRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        JWT_ACCESS_SECRET: "test-only-jwt-secret-with-at-least-32-characters",
+        FRONTEND_BASE_URL: "https://frontend.example",
+        GOOGLE_CLIENT_ID: "test-client-id",
+        SMTP_HOST: "",
+        SMTP_PORT: "",
+        SMTP_USER: "",
+        SMTP_PASSWORD: "",
+        SMTP_FROM: "no-reply@example.com",
+        RESEND_API_KEY: "test-resend-key",
+      },
+    }
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+});

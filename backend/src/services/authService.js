@@ -76,13 +76,22 @@ async function issueEmailVerification(user) {
   try {
     await sendEmailVerification({ email: user.email, name: user.name, token: rawToken });
   } catch (error) {
-    await prisma.emailVerificationToken.update({
-      where: { id: verification.id },
-      data: { usedAt: new Date() },
-    });
+    try {
+      await prisma.emailVerificationToken.update({
+        where: { id: verification.id },
+        data: { usedAt: new Date() },
+      });
+    } catch (revokeError) {
+      logger.error(
+        { err: revokeError, userId: user.id },
+        "Failed to revoke undelivered email verification token"
+      );
+    }
     logger.error({ err: error, userId: user.id }, "Email verification delivery failed");
-    throw error;
+    return false;
   }
+
+  return true;
 }
 
 export async function registerEmployee({ email, name, password }, res) {
@@ -175,10 +184,13 @@ export async function registerEmployee({ email, name, password }, res) {
     });
     return created;
   });
-  await issueEmailVerification(user);
+  const verificationEmailSent = await issueEmailVerification(user);
 
   return {
-    message: "Verify your email address. An administrator must then approve your account.",
+    message: verificationEmailSent
+      ? "Verify your email address. An administrator must then approve your account."
+      : "Your registration was received, but we couldn't send a verification email. Please request a new verification email later. An administrator must approve your account.",
+    verificationEmailSent,
     user: toPublicUser(user),
   };
 }
