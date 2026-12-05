@@ -5,10 +5,10 @@ Base path: `/api/v1`. JSON endpoints use the response shape shown in the control
 ## Frontend deployment
 
 - Set Vercel's `VITE_API_URL` to the Render API origin (for example, `https://your-api.onrender.com`). The frontend adds `/api/v1` automatically.
-- Set Render's `FRONTEND_ORIGINS` to the exact Vercel site origin, without a trailing slash. Set `FRONTEND_BASE_URL` to the same site URL for email links.
-- For a frontend and API on different sites, set `COOKIE_SECURE=true` and `COOKIE_SAME_SITE=none` on Render so browser requests can send the auth cookies.
+- Set Render's `FRONTEND_BASE_URL` to the Vercel site URL; it is allowed as a CORS origin and used for email links. Additional exact allowed origins can be listed in `FRONTEND_ORIGINS`.
+- Set `COOKIE_SECURE=true` on Render for cross-site auth cookies. This enables `SameSite=None; Secure`; `COOKIE_SAME_SITE` is used only when secure cookies are disabled.
 
-In development, browser origins using HTTP on `localhost`, `127.0.0.1`, or `[::1]` are allowed on any port so Vite's fallback port works. Outside development, origins must exactly match `FRONTEND_ORIGINS`.
+In development, browser origins using HTTP on `localhost`, `127.0.0.1`, or `[::1]` are allowed on any port so Vite's fallback port works. Outside development, origins must match `FRONTEND_BASE_URL` or an entry in `FRONTEND_ORIGINS`.
 
 ## Session and CSRF
 

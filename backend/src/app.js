@@ -49,9 +49,7 @@ const isLocalDevelopmentOrigin = (origin) => {
   );
 };
 
-if (env.TRUST_PROXY) {
-  app.set("trust proxy", 1);
-}
+app.set("trust proxy", 1);
 
 app.disable("x-powered-by");
 app.use(pinoHttp({

@@ -8,6 +8,9 @@ let app;
 before(async () => {
   process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-with-at-least-32-characters";
   process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
+  process.env.FRONTEND_BASE_URL = "https://frontend.example";
+  process.env.FRONTEND_ORIGINS = "http://localhost:5173";
+  process.env.COOKIE_SECURE = "true";
   ({ default: app } = await import("../src/app.js"));
   server = app.listen(0);
   await new Promise((resolve, reject) => {
@@ -39,6 +42,23 @@ test("unknown API routes return a structured 404", async () => {
 
   assert.equal(response.status, 404);
   assert.equal(body.error.code, "NOT_FOUND");
+});
+
+test("CSRF endpoint accepts FRONTEND_BASE_URL and issues cross-site cookies", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
+    headers: { Origin: "https://frontend.example" },
+  });
+  const body = await response.json();
+  const cookie = response.headers.get("set-cookie");
+
+  assert.equal(app.get("trust proxy"), 1);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://frontend.example");
+  assert.equal(response.headers.get("access-control-allow-credentials"), "true");
+  assert.equal(typeof body.csrfToken, "string");
+  assert.ok(body.csrfToken);
+  assert.match(cookie, /SameSite=None/i);
+  assert.match(cookie, /; Secure/i);
 });
 
 test("admin routes require an authenticated session", async () => {

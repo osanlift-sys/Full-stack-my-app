@@ -18,7 +18,6 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   FRONTEND_ORIGINS: z.string().default("http://localhost:5173"),
-  TRUST_PROXY: booleanFromString,
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   DATABASE_URL: optionalString,
@@ -58,12 +57,20 @@ if (!parsedEnv.success) {
   throw new Error(`Invalid backend environment configuration: ${details}`);
 }
 
-export const env = Object.freeze({
-  ...parsedEnv.data,
-  FRONTEND_ORIGINS: parsedEnv.data.FRONTEND_ORIGINS
+const frontendOrigins = new Set(
+  parsedEnv.data.FRONTEND_ORIGINS
     .split(",")
     .map((origin) => origin.trim())
-    .filter(Boolean),
+    .filter(Boolean)
+);
+
+if (parsedEnv.data.FRONTEND_BASE_URL) {
+  frontendOrigins.add(new URL(parsedEnv.data.FRONTEND_BASE_URL).origin);
+}
+
+export const env = Object.freeze({
+  ...parsedEnv.data,
+  FRONTEND_ORIGINS: [...frontendOrigins],
 });
 
 export function assertRuntimeConfig() {

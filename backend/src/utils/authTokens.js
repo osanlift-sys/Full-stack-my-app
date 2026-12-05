@@ -60,7 +60,7 @@ export function createRefreshToken() {
 function sharedCookieOptions() {
   return {
     secure: env.COOKIE_SECURE,
-    sameSite: env.COOKIE_SAME_SITE,
+    sameSite: env.COOKIE_SECURE ? "none" : env.COOKIE_SAME_SITE,
     ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   };
 }
