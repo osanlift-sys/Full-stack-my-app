@@ -73,9 +73,7 @@ async function issueEmailVerification(user) {
     },
   });
 
-  try {
-    await sendEmailVerification({ email: user.email, name: user.name, token: rawToken });
-  } catch (error) {
+  void sendEmailVerification({ email: user.email, name: user.name, token: rawToken }).catch(async (error) => {
     try {
       await prisma.emailVerificationToken.update({
         where: { id: verification.id },
@@ -88,9 +86,7 @@ async function issueEmailVerification(user) {
       );
     }
     logger.error({ err: error, userId: user.id }, "Email verification delivery failed");
-    return false;
-  }
-
+  });
   return true;
 }
 
@@ -175,6 +171,7 @@ export async function registerEmployee({ email, name, password }, res) {
         passwordHash,
         role: "EMPLOYEE",
         status: "PENDING",
+        ...(env.AUTO_VERIFY_EMAIL ? { emailVerifiedAt: new Date() } : {}),
         employee: { create: { approvalStatus: "PENDING" } },
       },
     });
@@ -184,13 +181,16 @@ export async function registerEmployee({ email, name, password }, res) {
     });
     return created;
   });
-  const verificationEmailSent = await issueEmailVerification(user);
+  const verificationEmailQueued = env.AUTO_VERIFY_EMAIL
+    ? false
+    : await issueEmailVerification(user);
 
   return {
-    message: verificationEmailSent
-      ? "Verify your email address. An administrator must then approve your account."
-      : "Your registration was received, but we couldn't send a verification email. Please request a new verification email later. An administrator must approve your account.",
-    verificationEmailSent,
+    message: env.AUTO_VERIFY_EMAIL
+      ? "Your email is verified. An administrator must approve your account."
+      : "Your registration was received. If email delivery is available, a verification email will arrive. An administrator must approve your account.",
+    emailVerified: env.AUTO_VERIFY_EMAIL,
+    verificationEmailQueued,
     user: toPublicUser(user),
   };
 }
@@ -217,6 +217,7 @@ export async function registerClient({ email, name, password, companyName }) {
         passwordHash,
         role: "CLIENT",
         status: "PENDING",
+        ...(env.AUTO_VERIFY_EMAIL ? { emailVerifiedAt: new Date() } : {}),
         requestedCompanyName: companyName.trim().replace(/\s+/g, " "),
       },
     });
@@ -224,23 +225,53 @@ export async function registerClient({ email, name, password, companyName }) {
     return created;
   });
 
-  await issueEmailVerification(user);
+  const verificationEmailQueued = env.AUTO_VERIFY_EMAIL
+    ? false
+    : await issueEmailVerification(user);
   return {
     user: toPublicUser(user),
-    message: "Verify your email address. An administrator will review your client account request.",
+    emailVerified: env.AUTO_VERIFY_EMAIL,
+    verificationEmailQueued,
+    message: env.AUTO_VERIFY_EMAIL
+      ? "Your email is verified. An administrator will review your client account request."
+      : "Your registration was received. If email delivery is available, a verification email will arrive. An administrator will review your client account request.",
   };
 }
 
 export async function login({ email, password }, res) {
-  const user = await prisma.user.findUnique({
+  let user = await prisma.user.findUnique({
     where: { email: normalizeEmail(email) },
     include: {
-      employee: { select: { id: true } },
+      employee: { select: { id: true, approvalStatus: true } },
       permissions: { select: { key: true, enabled: true } },
     },
   });
   if (!user?.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new ApiError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
+  }
+  if (
+    user.status === "PENDING" &&
+    user.role === "EMPLOYEE" &&
+    user.employee?.approvalStatus === "APPROVED"
+  ) {
+    user = await prisma.$transaction(async (tx) => {
+      const activated = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          status: "ACTIVE",
+          emailVerifiedAt: user.emailVerifiedAt || new Date(),
+        },
+        include: {
+          employee: { select: { id: true } },
+          permissions: { select: { key: true, enabled: true } },
+        },
+      });
+      await saveAudit(tx, {
+        user: activated,
+        action: "APPROVED_EMPLOYEE_ACTIVATED_ON_LOGIN",
+      });
+      return activated;
+    });
   }
   assertActiveUser(user);
   return startSession(user, res);

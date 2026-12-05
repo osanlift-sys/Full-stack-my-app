@@ -164,11 +164,7 @@ export async function reviewEmployeeRequest(actor, employeeId, decision) {
     }
 
     const now = new Date();
-    const status = decision === "REJECTED"
-      ? "REJECTED"
-      : employee.user.emailVerifiedAt
-        ? "ACTIVE"
-        : "PENDING";
+    const status = decision === "REJECTED" ? "REJECTED" : "ACTIVE";
     await tx.employeeProfile.update({
       where: { id: employee.id },
       data: {
@@ -178,7 +174,12 @@ export async function reviewEmployeeRequest(actor, employeeId, decision) {
     });
     const user = await tx.user.update({
       where: { id: employee.userId },
-      data: { status },
+      data: {
+        status,
+        ...(decision === "APPROVED" && !employee.user.emailVerifiedAt
+          ? { emailVerifiedAt: now }
+          : {}),
+      },
       select: listUserSelect,
     });
     if (status !== "ACTIVE") {

@@ -27,13 +27,13 @@ test("trims whitespace around FRONTEND_BASE_URL before URL validation", () => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("Resend configuration allows startup without SMTP settings", () => {
+test("AUTO_VERIFY_EMAIL allows startup without an email provider", () => {
   const result = spawnSync(
     process.execPath,
     [
       "--input-type=module",
       "-e",
-      "const { assertRuntimeConfig } = await import('./src/config/env.js'); assertRuntimeConfig();",
+      "const { assertRuntimeConfig, env } = await import('./src/config/env.js'); assertRuntimeConfig(); if (!env.AUTO_VERIFY_EMAIL) process.exit(2);",
     ],
     {
       cwd: backendRoot,
@@ -49,8 +49,9 @@ test("Resend configuration allows startup without SMTP settings", () => {
         SMTP_PORT: "",
         SMTP_USER: "",
         SMTP_PASSWORD: "",
-        SMTP_FROM: "no-reply@example.com",
-        RESEND_API_KEY: "test-resend-key",
+        SMTP_FROM: "",
+        RESEND_API_KEY: "",
+        AUTO_VERIFY_EMAIL: "true",
       },
     }
   );
