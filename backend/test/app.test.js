@@ -44,16 +44,16 @@ test("unknown API routes return a structured 404", async () => {
   assert.equal(body.error.code, "NOT_FOUND");
 });
 
-test("CSRF endpoint accepts FRONTEND_BASE_URL and issues cross-site cookies", async () => {
+test("CSRF endpoint accepts configured origins and issues cross-site cookies", async () => {
   const response = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
-    headers: { Origin: "https://frontend.example" },
+    headers: { Origin: "http://localhost:5173" },
   });
   const body = await response.json();
   const cookie = response.headers.get("set-cookie");
 
   assert.equal(app.get("trust proxy"), 1);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("access-control-allow-origin"), "https://frontend.example");
+  assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:5173");
   assert.equal(response.headers.get("access-control-allow-credentials"), "true");
   assert.match(response.headers.get("cache-control"), /no-store/i);
   assert.equal(typeof body.csrfToken, "string");
@@ -63,7 +63,7 @@ test("CSRF endpoint accepts FRONTEND_BASE_URL and issues cross-site cookies", as
 
   const revalidatedResponse = await fetch(`${baseUrl}/api/v1/auth/csrf`, {
     headers: {
-      Origin: "https://frontend.example",
+      Origin: "http://localhost:5173",
       ...(response.headers.get("etag")
         ? { "If-None-Match": response.headers.get("etag") }
         : {}),
@@ -245,9 +245,9 @@ test("domain mutation endpoints are mounted behind authentication", async () => 
   }
 });
 
-test("unapproved browser origins are rejected", async () => {
+test("FRONTEND_BASE_URL alone does not allow an origin", async () => {
   const response = await fetch(`${baseUrl}/api/v1/health`, {
-    headers: { Origin: "https://untrusted.example" },
+    headers: { Origin: "https://frontend.example" },
   });
 
   assert.equal(response.status, 403);
