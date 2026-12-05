@@ -8,8 +8,8 @@ let app;
 before(async () => {
   process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-with-at-least-32-characters";
   process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
-  process.env.FRONTEND_BASE_URL = "https://frontend.example";
-  process.env.FRONTEND_ORIGINS = "http://localhost:5173";
+  process.env.FRONTEND_BASE_URL = "https://frontend.example/";
+  process.env.FRONTEND_ORIGINS = "http://localhost:5173/";
   process.env.COOKIE_SECURE = "true";
   ({ default: app } = await import("../src/app.js"));
   server = app.listen(0);
@@ -246,12 +246,13 @@ test("domain mutation endpoints are mounted behind authentication", async () => 
 });
 
 test("FRONTEND_BASE_URL origin is allowed by CORS and CSRF", async () => {
+  const origin = "https://frontend.example/";
   const response = await fetch(`${baseUrl}/api/v1/health`, {
-    headers: { Origin: "https://frontend.example" },
+    headers: { Origin: origin },
   });
 
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("access-control-allow-origin"), "https://frontend.example");
+  assert.equal(response.headers.get("access-control-allow-origin"), origin);
 
   const csrfResponse = await fetch(`${baseUrl}/api/v1/auth/csrf`);
   const { csrfToken } = await csrfResponse.json();
@@ -261,7 +262,7 @@ test("FRONTEND_BASE_URL origin is allowed by CORS and CSRF", async () => {
       "content-type": "application/json",
       cookie: `csrfToken=${csrfToken}`,
       "x-csrf-token": csrfToken,
-      origin: "https://frontend.example",
+      origin,
     },
     body: JSON.stringify({ email: "not-an-email", password: "" }),
   });

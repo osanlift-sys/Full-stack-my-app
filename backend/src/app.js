@@ -5,7 +5,7 @@ import { rateLimit } from "express-rate-limit";
 import { fileURLToPath } from "node:url";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
-import { env } from "./config/env.js";
+import { env, isAllowedFrontendOrigin, normalizeOrigin } from "./config/env.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFound } from "./middleware/notFound.js";
 import { csrfProtection } from "./middleware/csrfProtection.js";
@@ -37,13 +37,13 @@ const isLocalDevelopmentOrigin = (origin) => {
 
   let parsedOrigin;
   try {
-    parsedOrigin = new URL(origin);
+    parsedOrigin = new URL(normalizeOrigin(origin));
   } catch {
     return false;
   }
 
   return (
-    parsedOrigin.origin === origin &&
+    parsedOrigin.origin === normalizeOrigin(origin) &&
     parsedOrigin.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(parsedOrigin.hostname)
   );
@@ -67,7 +67,7 @@ app.use(pinoHttp({
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || env.FRONTEND_ORIGINS.includes(origin) || isLocalDevelopmentOrigin(origin)) {
+    if (!origin || isAllowedFrontendOrigin(origin) || isLocalDevelopmentOrigin(origin)) {
       callback(null, true);
       return;
     }

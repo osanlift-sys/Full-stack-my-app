@@ -57,21 +57,29 @@ if (!parsedEnv.success) {
   throw new Error(`Invalid backend environment configuration: ${details}`);
 }
 
+export function normalizeOrigin(origin) {
+  return origin.trim().replace(/\/+$/, "");
+}
+
 const frontendOrigins = new Set(
   parsedEnv.data.FRONTEND_ORIGINS
     .split(",")
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean)
 );
 
 if (parsedEnv.data.FRONTEND_BASE_URL) {
-  frontendOrigins.add(new URL(parsedEnv.data.FRONTEND_BASE_URL).origin);
+  frontendOrigins.add(normalizeOrigin(new URL(parsedEnv.data.FRONTEND_BASE_URL).origin));
 }
 
 export const env = Object.freeze({
   ...parsedEnv.data,
   FRONTEND_ORIGINS: [...frontendOrigins],
 });
+
+export function isAllowedFrontendOrigin(origin) {
+  return env.FRONTEND_ORIGINS.includes(normalizeOrigin(origin));
+}
 
 export function assertRuntimeConfig() {
   const missing = [];

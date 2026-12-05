@@ -1,4 +1,4 @@
-import { env } from "../config/env.js";
+import { isAllowedFrontendOrigin } from "../config/env.js";
 import { authCookieNames, isValidCsrfToken } from "../utils/authTokens.js";
 import { ApiError } from "../utils/apiError.js";
 
@@ -11,7 +11,7 @@ export function csrfProtection(req, _res, next) {
   }
 
   const origin = req.get("origin");
-  if (origin && !env.FRONTEND_ORIGINS.includes(origin)) {
+  if (origin && !isAllowedFrontendOrigin(origin)) {
     next(new ApiError(403, "FORBIDDEN", "Request origin is not allowed."));
     return;
   }
