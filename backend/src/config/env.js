@@ -57,12 +57,20 @@ if (!parsedEnv.success) {
   throw new Error(`Invalid backend environment configuration: ${details}`);
 }
 
-export const env = Object.freeze({
-  ...parsedEnv.data,
-  FRONTEND_ORIGINS: parsedEnv.data.FRONTEND_ORIGINS
+const frontendOrigins = new Set(
+  parsedEnv.data.FRONTEND_ORIGINS
     .split(",")
     .map((origin) => origin.trim())
-    .filter(Boolean),
+    .filter(Boolean)
+);
+
+if (parsedEnv.data.FRONTEND_BASE_URL) {
+  frontendOrigins.add(new URL(parsedEnv.data.FRONTEND_BASE_URL).origin);
+}
+
+export const env = Object.freeze({
+  ...parsedEnv.data,
+  FRONTEND_ORIGINS: [...frontendOrigins],
 });
 
 export function assertRuntimeConfig() {

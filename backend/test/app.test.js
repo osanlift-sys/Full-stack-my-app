@@ -245,13 +245,29 @@ test("domain mutation endpoints are mounted behind authentication", async () => 
   }
 });
 
-test("FRONTEND_BASE_URL alone does not allow an origin", async () => {
+test("FRONTEND_BASE_URL origin is allowed by CORS and CSRF", async () => {
   const response = await fetch(`${baseUrl}/api/v1/health`, {
     headers: { Origin: "https://frontend.example" },
   });
 
-  assert.equal(response.status, 403);
-  assert.equal(response.headers.get("access-control-allow-origin"), null);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://frontend.example");
+
+  const csrfResponse = await fetch(`${baseUrl}/api/v1/auth/csrf`);
+  const { csrfToken } = await csrfResponse.json();
+  const loginResponse = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: `csrfToken=${csrfToken}`,
+      "x-csrf-token": csrfToken,
+      origin: "https://frontend.example",
+    },
+    body: JSON.stringify({ email: "not-an-email", password: "" }),
+  });
+
+  assert.equal(loginResponse.status, 400);
+  assert.equal((await loginResponse.json()).error.code, "VALIDATION_ERROR");
 });
 
 test("development CORS allows Vite on a fallback localhost port", async () => {
