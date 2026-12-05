@@ -21,7 +21,9 @@ function normalizeApiBaseUrl(value) {
   return baseUrl.endsWith("/api/v1") ? baseUrl : `${baseUrl}/api/v1`;
 }
 
-export const apiBaseUrl = normalizeApiBaseUrl(configuredApiUrl);
+export const apiBaseUrl = import.meta.env?.PROD
+  ? "/api/v1"
+  : normalizeApiBaseUrl(configuredApiUrl);
 const baseURL = apiBaseUrl;
 const csrfClient = axios.create({ baseURL, withCredentials: true });
 
