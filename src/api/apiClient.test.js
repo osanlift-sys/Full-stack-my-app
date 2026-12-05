@@ -78,3 +78,34 @@ test("VITE_API_URL is treated as the backend origin and gets the API prefix", as
   assert.equal(await getCsrfToken(), "csrf-token");
   assert.equal(csrfRequestUrl, "/api/v1/auth/csrf");
 });
+
+test("Markdown-formatted VITE_API_BASE_URL is unwrapped before API requests", async (t) => {
+  let csrfRequestUrl;
+  const server = createServer((req, res) => {
+    csrfRequestUrl = req.url;
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ csrfToken: "csrf-token" }));
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+
+  const { port } = server.address();
+  const previousBaseUrl = globalThis.process.env.VITE_API_BASE_URL;
+  const previousApiUrl = globalThis.process.env.VITE_API_URL;
+  globalThis.process.env.VITE_API_BASE_URL =
+    `[http://127.0.0.1:${port}/api/v1](http://127.0.0.1:${port}/api/v1)`;
+  globalThis.process.env.VITE_API_URL = "";
+  t.after(() => {
+    if (previousBaseUrl === undefined) delete globalThis.process.env.VITE_API_BASE_URL;
+    else globalThis.process.env.VITE_API_BASE_URL = previousBaseUrl;
+    if (previousApiUrl === undefined) delete globalThis.process.env.VITE_API_URL;
+    else globalThis.process.env.VITE_API_URL = previousApiUrl;
+  });
+
+  const { getCsrfToken } = await import(`./apiClient.js?markdown-url-test=${port}`);
+  assert.equal(await getCsrfToken(), "csrf-token");
+  assert.equal(csrfRequestUrl, "/api/v1/auth/csrf");
+});

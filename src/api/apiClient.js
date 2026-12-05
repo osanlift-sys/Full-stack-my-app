@@ -14,7 +14,9 @@ const configuredApiUrl =
   globalThis.process?.env?.VITE_API_URL;
 
 function normalizeApiBaseUrl(value) {
-  const baseUrl = value?.trim().replace(/\/+$/, "");
+  const trimmedUrl = value?.trim();
+  const markdownUrl = trimmedUrl?.match(/^\[[^\]]+\]\((https?:\/\/[^)\s]+)\)$/);
+  const baseUrl = (markdownUrl?.[1] || trimmedUrl)?.replace(/\/+$/, "");
   if (!baseUrl) return "/api/v1";
   return baseUrl.endsWith("/api/v1") ? baseUrl : `${baseUrl}/api/v1`;
 }
