@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Osan Lift",
+    "slug": "osanlift-mobile",
+    "scheme": "osanlift",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#0b1118"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.osanlift.mobile"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

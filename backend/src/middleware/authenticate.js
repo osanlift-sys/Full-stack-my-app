@@ -3,7 +3,9 @@ import { ApiError } from "../utils/apiError.js";
 import { authCookieNames, verifyAccessToken } from "../utils/authTokens.js";
 
 export async function authenticate(req, _res, next) {
-  const token = req.cookies?.[authCookieNames.access];
+  const authorization = req.get("authorization");
+  const bearerToken = authorization?.match(/^Bearer\s+([^\s]+)$/i)?.[1];
+  const token = bearerToken || req.cookies?.[authCookieNames.access];
   if (!token) {
     next(new ApiError(401, "UNAUTHENTICATED", "Please sign in to continue."));
     return;

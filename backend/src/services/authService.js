@@ -59,8 +59,8 @@ async function startSession(user, res) {
     return created;
   });
 
-  const csrfToken = setAuthCookies(res, user.id, session.id, refreshToken);
-  return { user: toPublicUser(user), csrfToken };
+  const { accessToken, csrfToken } = setAuthCookies(res, user.id, session.id, refreshToken);
+  return { user: toPublicUser(user), accessToken, refreshToken, csrfToken };
 }
 
 async function issueEmailVerification(user) {
@@ -342,8 +342,11 @@ export async function loginWithGoogle(idToken, res) {
 }
 
 export async function refreshSession(req, res) {
-  const refreshToken = req.cookies?.[authCookieNames.refresh];
+  const refreshToken = req.body?.refreshToken || req.cookies?.[authCookieNames.refresh];
   if (!refreshToken) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Please sign in to continue.");
+  }
+  if (typeof refreshToken !== "string" || refreshToken.length > 512) {
     throw new ApiError(401, "UNAUTHENTICATED", "Please sign in to continue.");
   }
 
@@ -383,13 +386,18 @@ export async function refreshSession(req, res) {
     return created;
   });
 
-  const csrfToken = setAuthCookies(res, existing.userId, session.id, nextToken);
-  return { user: toPublicUser(existing.user), csrfToken };
+  const { accessToken, csrfToken } = setAuthCookies(res, existing.userId, session.id, nextToken);
+  return {
+    user: toPublicUser(existing.user),
+    accessToken,
+    refreshToken: nextToken,
+    csrfToken,
+  };
 }
 
 export async function logout(req, res) {
-  const refreshToken = req.cookies?.[authCookieNames.refresh];
-  if (refreshToken) {
+  const refreshToken = req.body?.refreshToken || req.cookies?.[authCookieNames.refresh];
+  if (typeof refreshToken === "string" && refreshToken.length <= 512) {
     const tokenHash = hashOpaqueToken(refreshToken);
     const session = await prisma.refreshToken.findUnique({
       where: { tokenHash },

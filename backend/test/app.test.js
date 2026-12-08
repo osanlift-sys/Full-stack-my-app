@@ -282,6 +282,34 @@ test("development CORS allows Vite on a fallback localhost port", async () => {
   assert.equal(response.headers.get("access-control-allow-credentials"), "true");
 });
 
+test("CORS preflight allows the bearer authorization header", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/products`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://localhost:5173",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "authorization,content-type,x-client-type",
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:5173");
+  assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
+  assert.match(response.headers.get("access-control-allow-headers"), /x-client-type/i);
+});
+
+test("native JSON auth requests without cookies do not require browser CSRF tokens", async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "not-an-email", password: "" }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(body.error.code, "VALIDATION_ERROR");
+});
+
 test("unsafe auth requests require a signed CSRF token", async () => {
   const csrfResponse = await fetch(`${baseUrl}/api/v1/auth/csrf`);
   const { csrfToken } = await csrfResponse.json();
@@ -339,7 +367,7 @@ test("access tokens are signed and CSRF tokens reject tampering", async () => {
   assert.throws(() => verifyAccessToken(`${accessToken}x`), { status: 401 });
 });
 
-test("access and refresh tokens are only written to HTTP-only cookies", async () => {
+test("access and refresh tokens are written to HTTP-only cookies and access token is returned", async () => {
   const { setAuthCookies } = await import("../src/utils/authTokens.js");
   const cookies = [];
   const response = {
@@ -347,9 +375,16 @@ test("access and refresh tokens are only written to HTTP-only cookies", async ()
       cookies.push({ name, value, options });
     },
   };
-  const csrfToken = setAuthCookies(response, "user-id", "session-id", "opaque-refresh-token");
+  const { accessToken, csrfToken } = setAuthCookies(
+    response,
+    "user-id",
+    "session-id",
+    "opaque-refresh-token"
+  );
 
   assert.equal(cookies.find(({ name }) => name === "accessToken").options.httpOnly, true);
+  assert.equal(cookies.find(({ name }) => name === "accessToken").value, accessToken);
+  assert.equal(typeof accessToken, "string");
   assert.equal(cookies.find(({ name }) => name === "refreshToken").options.httpOnly, true);
   assert.equal(cookies.find(({ name }) => name === "refreshToken").value, "opaque-refresh-token");
   assert.equal(cookies.find(({ name }) => name === "csrfToken").options.httpOnly, false);
