@@ -78,8 +78,9 @@ export function setCsrfCookie(res) {
 
 export function setAuthCookies(res, userId, sessionId, refreshToken) {
   const csrfToken = setCsrfCookie(res);
+  const accessToken = createAccessToken(userId, sessionId);
 
-  res.cookie(authCookieNames.access, createAccessToken(userId, sessionId), {
+  res.cookie(authCookieNames.access, accessToken, {
     ...sharedCookieOptions(),
     httpOnly: true,
     path: "/api/v1",
@@ -92,7 +93,7 @@ export function setAuthCookies(res, userId, sessionId, refreshToken) {
     maxAge: env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   });
 
-  return csrfToken;
+  return { accessToken, csrfToken };
 }
 
 export function createCsrfToken() {

@@ -28,6 +28,20 @@ function TotalPurchase() {
     dispatch(fetchTotalPurchase());
   }, [dispatch]);
 
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible' && !editingId && !deletingId) {
+        dispatch(fetchTotalPurchase({ silent: true }));
+      }
+    };
+    const interval = window.setInterval(refreshIfVisible, 30000);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, [dispatch, editingId, deletingId]);
+
   // Redux store data syncs with local state
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -161,8 +175,8 @@ function TotalPurchase() {
       });
   };
 
-  if (loading) return <div className={styles.loadingState}>⏳ Loading Purchase Inventory...</div>;
-  if (error) return <div className={styles.errorState}>⚠️ Error: {error}</div>;
+  if (loading && !rawItems.length) return <div className={styles.loadingState}>⏳ Loading Purchase Inventory...</div>;
+  if (error && !rawItems.length) return <div className={styles.errorState}>⚠️ Error: {error}</div>;
 
   return (
     <div className={styles.purchaseContainer}>
@@ -170,6 +184,7 @@ function TotalPurchase() {
         <h2>🛍️ Total Purchase Inventory</h2>
         <p>Track purchased inventory items, filter by date/month, and monitor expenditure & sales projection</p>
       </div>
+      {error ? <p role="alert" style={{ color: "#b91c1c" }}>Inventory refresh failed: {error}</p> : null}
 
       {/* KPI Cards */}
       <div className={styles.summaryCards}>

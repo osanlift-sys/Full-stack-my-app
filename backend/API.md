@@ -16,7 +16,9 @@ In development, browser origins using HTTP on `localhost`, `127.0.0.1`, or `[::1
 
 ## Session and CSRF
 
-Access and refresh credentials are HttpOnly cookies. Browser requests must send credentials. Before unsafe requests (`POST`, `PUT`, `PATCH`, `DELETE`), obtain a CSRF token from `GET /auth/csrf` and send it as `X-CSRF-Token`; the cookie must also be present.
+Browser sessions continue to use HttpOnly access and refresh cookies. Browser requests must send credentials. Before unsafe requests (`POST`, `PUT`, `PATCH`, `DELETE`), obtain a CSRF token from `GET /auth/csrf` and send it as `X-CSRF-Token`; the cookie must also be present.
+
+Login and refresh responses also include `accessToken` and `refreshToken` in the JSON body for native clients. Store these credentials securely and send `Authorization: Bearer <accessToken>` on protected requests. Native requests mark themselves with `X-Client-Type: mobile`; originless native requests do not need a CSRF token, including when a device retains cookies. Refresh by posting `{ "refreshToken": "<refreshToken>" }` to `/auth/refresh`; the response rotates and returns both tokens. Native refresh/logout requests carrying that explicit token do not require CSRF even if the device also sends cookies. Logout accepts the refresh token in the request body to revoke the mobile session. Requests with no `Origin` are permitted for native clients; browser CORS origins remain governed by `FRONTEND_BASE_URL` and `FRONTEND_ORIGINS`.
 
 ## Endpoints
 
@@ -103,7 +105,7 @@ Offer create/update request bodies use `headerData`, `items`, `notes`, `paymentM
 
 Purchase creation accepts `{ "items": [{ "productId": "...", "quantity": "2.5" }], "purchasedAt": "..." }` (or `date: "YYYY-MM-DD"`). It uses each active product's stored `unitPrice`, computes line and purchase totals on the server, adds `InventoryMovement` records, and updates stock in the same transaction. Price and total fields are rejected. Only Admins and employees with inventory stock/product action permission may create purchases; clients and sellers cannot.
 
-Attendance writes and payroll recalculation are Admin-only. Employee attendance requests and employee-scoped attendance/payroll reads remain limited to the authenticated employee. Project checklist writes require the checklist/project permissions used by the callable workflow; only Admins can approve a checklist. All unsafe requests are subject to the CSRF requirements above.
+Attendance writes and payroll recalculation are Admin-only. Employee attendance requests and employee-scoped attendance/payroll reads remain limited to the authenticated employee. Project checklist writes require the checklist/project permissions used by the callable workflow; only Admins can approve a checklist. Unsafe browser requests using cookie authentication are subject to the CSRF requirements above; native requests use Bearer authentication.
 
 ## Current limitations
 

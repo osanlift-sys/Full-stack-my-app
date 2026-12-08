@@ -16,7 +16,7 @@ const toStockRow = (product) => ({
 
 export const fetchTotalPurchase = createAsyncThunk(
   "totalPurchase/fetchTotalPurchase",
-  async (_, { rejectWithValue }) => {
+  async (_options, { rejectWithValue }) => {
     try {
       return (await fetchAllPages("/products")).map(toStockRow);
     } catch (error) {
@@ -76,8 +76,8 @@ const totalPurchaseSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchTotalPurchase.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchTotalPurchase.pending, (state, action) => {
+        if (!action.meta.arg?.silent) state.loading = true;
         state.error = null;
       })
       .addCase(fetchTotalPurchase.fulfilled, (state, action) => {
