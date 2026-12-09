@@ -5,7 +5,8 @@ export const colors = {
   border: "#273746",
   text: "#edf4f8",
   muted: "#9badba",
-  accent: "#48c4a0",
+  accent: "#0872b3",
+  brandAccent: "#f47711",
   danger: "#ff7272",
   warning: "#f5bd68",
 };

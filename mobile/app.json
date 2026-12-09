@@ -17,6 +17,12 @@
     },
     "plugins": [
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "557ae04c-c47d-490d-a22c-b867356d11ff"
+      }
+    },
+    "owner": "osan-lift"
   }
 }

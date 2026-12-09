@@ -1,6 +1,8 @@
 # Osan Lift mobile app
 
-The Expo app uses the same `/api/v1` REST API and database as the web app. Product changes are written immediately through the backend product endpoints. Dashboard data refreshes every 30 seconds; mobile inventory refreshes every 30 seconds while its screen is open and when the app returns to the foreground. The web Total Purchase Inventory view also polls the same products endpoint every 30 seconds while visible.
+The Expo app uses the same `/api/v1` REST API and database as the web app. Its current native screens include a role-aware dashboard, employee/client account profiles, product inventory management, and an Admin Panel for accounts, signup approvals, employee permissions, and companies. The interface uses the company logo's blue as its primary color and orange as an accent. Product changes are written immediately through the backend product endpoints. Dashboard data refreshes every 30 seconds; mobile inventory refreshes every 30 seconds while its screen is open and when the app returns to the foreground. The web Total Purchase Inventory view also polls the same products endpoint every 30 seconds while visible.
+
+Other web header workspaces, including Clients, Projects, Employee data, and AI Bay, are not yet available as native mobile screens.
 
 ## Requirements
 

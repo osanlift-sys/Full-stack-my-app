@@ -4,21 +4,30 @@ import {
   Alert,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
+import AdminPanelScreen from "./src/screens/AdminPanelScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
+import ProfileScreen from "./src/screens/ProfileScreen";
 import ProductsScreen from "./src/screens/ProductsScreen";
 import { colors } from "./src/theme";
 
 function AppContent() {
   const { user, isRestoring, signOut } = useAuth();
-  const [screen, setScreen] = useState("home");
+  const [navigation, setNavigation] = useState({ userId: null, screen: null });
   const [signingOut, setSigningOut] = useState(false);
+  const screen = navigation.userId === user?.id && navigation.screen
+    ? navigation.screen
+    : user?.role === "ADMIN" ? "home" : "profile";
+  const canViewInventory = user?.role !== "EMPLOYEE" ||
+    user.permissions?.inventory_tab_products === true;
+  const navigate = (nextScreen) => setNavigation({ userId: user?.id, screen: nextScreen });
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -45,7 +54,7 @@ function AppContent() {
     <SafeAreaView style={styles.app}>
       <StatusBar barStyle="light-content" backgroundColor={colors.background} />
       <View style={styles.topbar}>
-        <Pressable onPress={() => setScreen("home")}>
+        <Pressable onPress={() => navigate("home")}>
           <Text style={styles.brand}>OSAN<Text style={styles.brandAccent}>LIFT</Text></Text>
           <Text style={styles.role}>{user.role} WORKSPACE</Text>
         </Pressable>
@@ -54,17 +63,35 @@ function AppContent() {
         </Pressable>
       </View>
       <View style={styles.nav}>
-        <Pressable onPress={() => setScreen("home")} style={[styles.navItem, screen === "home" && styles.navSelected]}>
-          <Text style={[styles.navText, screen === "home" && styles.navTextSelected]}>Home</Text>
-        </Pressable>
-        <Pressable onPress={() => setScreen("products")} style={[styles.navItem, screen === "products" && styles.navSelected]}>
-          <Text style={[styles.navText, screen === "products" && styles.navTextSelected]}>Inventory</Text>
-        </Pressable>
+        <ScrollView horizontal contentContainerStyle={styles.navItems} showsHorizontalScrollIndicator={false}>
+          <Pressable onPress={() => navigate("home")} style={[styles.navItem, screen === "home" && styles.navSelected]}>
+            <Text style={[styles.navText, screen === "home" && styles.navTextSelected]}>Home</Text>
+          </Pressable>
+          {canViewInventory ? (
+            <Pressable onPress={() => navigate("products")} style={[styles.navItem, screen === "products" && styles.navSelected]}>
+              <Text style={[styles.navText, screen === "products" && styles.navTextSelected]}>Inventory</Text>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => navigate("profile")} style={[styles.navItem, screen === "profile" && styles.navSelected]}>
+            <Text style={[styles.navText, screen === "profile" && styles.navTextSelected]}>
+              {user.role === "CLIENT" ? "Client profile" : "My profile"}
+            </Text>
+          </Pressable>
+          {user.role === "ADMIN" ? (
+            <Pressable onPress={() => navigate("admin")} style={[styles.navItem, screen === "admin" && styles.navSelected]}>
+              <Text style={[styles.navText, screen === "admin" && styles.navTextSelected]}>Admin Panel</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       </View>
       <View style={styles.body}>
         {screen === "home"
-          ? <HomeScreen onNavigate={setScreen} user={user} />
-          : <ProductsScreen user={user} />}
+          ? <HomeScreen onNavigate={navigate} user={user} />
+          : screen === "products"
+            ? <ProductsScreen user={user} />
+            : screen === "admin"
+              ? <AdminPanelScreen user={user} />
+              : <ProfileScreen user={user} />}
       </View>
     </SafeAreaView>
   );
@@ -84,11 +111,12 @@ const styles = StyleSheet.create({
   loadingText: { color: colors.muted, fontSize: 13, marginTop: 14 },
   topbar: { alignItems: "center", borderBottomColor: colors.border, borderBottomWidth: 1, flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 14 },
   brand: { color: colors.text, fontSize: 16, fontWeight: "900", letterSpacing: 1.2 },
-  brandAccent: { color: colors.accent },
+  brandAccent: { color: colors.brandAccent },
   role: { color: colors.muted, fontSize: 8, fontWeight: "700", letterSpacing: 1, marginTop: 3 },
   signOut: { minHeight: 38, justifyContent: "center", paddingHorizontal: 6 },
   signOutText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
-  nav: { borderBottomColor: colors.border, borderBottomWidth: 1, flexDirection: "row", gap: 24, paddingHorizontal: 20 },
+  nav: { borderBottomColor: colors.border, borderBottomWidth: 1, paddingHorizontal: 20 },
+  navItems: { flexDirection: "row", gap: 24 },
   navItem: { borderBottomColor: "transparent", borderBottomWidth: 2, paddingBottom: 12, paddingTop: 13 },
   navSelected: { borderBottomColor: colors.accent },
   navText: { color: colors.muted, fontSize: 13, fontWeight: "700" },
