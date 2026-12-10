@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import html2pdf from "html2pdf.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -48,6 +49,7 @@ function TotalPurchase() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const supplierDetailsRef = useRef(null);
   const { supplierName: activeSupplier } = useParams();
   const { items: purchases, loading, error } = useSelector((state) => state.totalPurchase);
   const [searchTerm, setSearchTerm] = useState("");
@@ -56,6 +58,7 @@ function TotalPurchase() {
   const [selectedDay, setSelectedDay] = useState("");
   const [working, setWorking] = useState("");
   const [actionError, setActionError] = useState("");
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const refresh = useCallback((silent = false) => {
     dispatch(fetchTotalPurchase({ silent }));
@@ -158,6 +161,39 @@ function TotalPurchase() {
     navigate(`/InventoryBilling/Purchase?edit=${encodeURIComponent(purchase.id)}&returnTo=${encodeURIComponent(location.pathname)}`);
   }
 
+  async function downloadSupplierPdf() {
+    if (!supplierDetailsRef.current || selectedTransactions.length === 0) {
+      setActionError("There is no supplier purchase data to download.");
+      return;
+    }
+
+    setIsGeneratingPdf(true);
+    setActionError("");
+    const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
+    try {
+      await html2pdf().set({
+        margin: [10, 8, 10, 8],
+        filename: `Purchase_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          scrollX: 0,
+          scrollY: 0,
+          backgroundColor: "#ffffff",
+          windowWidth: 1200,
+        },
+        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+        pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+      }).from(supplierDetailsRef.current).save();
+    } catch (pdfError) {
+      console.error("Supplier purchase PDF generation failed:", pdfError);
+      setActionError("Could not download the supplier purchase PDF.");
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  }
+
   if (loading && purchases.length === 0) {
     return <div className={styles.loadingState}>Loading purchase transactions…</div>;
   }
@@ -173,9 +209,19 @@ function TotalPurchase() {
           <p>{activeSupplier ? "Transaction history for this supplier" : "Purchase totals grouped by supplier company"}</p>
         </div>
         {activeSupplier ? (
-          <button className={styles.secondaryButton} onClick={() => navigate("/InventoryBilling/TotalPurchase")}>
-            Back to Summary
-          </button>
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.pdfButton}
+              onClick={downloadSupplierPdf}
+              disabled={isGeneratingPdf || selectedTransactions.length === 0}
+            >
+              {isGeneratingPdf ? "Generating PDF…" : "Download Supplier PDF"}
+            </button>
+            <button className={styles.secondaryButton} onClick={() => navigate("/InventoryBilling/TotalPurchase")}>
+              Back to Summary
+            </button>
+          </div>
         ) : (
           <button className={styles.clearButton} disabled={!purchases.length || working === "all"} onClick={clearPurchases}>
             {working === "all" ? "Clearing…" : "Clear All Purchase Data"}
@@ -185,6 +231,10 @@ function TotalPurchase() {
       {error ? <p role="alert" className={styles.errorBanner}>Purchase refresh failed: {error}</p> : null}
       {actionError ? <p role="alert" className={styles.errorBanner}>{actionError}</p> : null}
 
+      <div
+        ref={activeSupplier ? supplierDetailsRef : null}
+        className={activeSupplier ? styles.supplierPdfContent : undefined}
+      >
       {activeSupplier ? (
         <>
           <div className={styles.supplierBanner}>
@@ -212,7 +262,7 @@ function TotalPurchase() {
         </>
       ) : null}
 
-      <div className={styles.filterCard}>
+      <div className={styles.filterCard} data-html2canvas-ignore={activeSupplier ? "true" : undefined}>
         <div className={styles.filterGrid}>
           <div className={styles.filterItem}>
             <label htmlFor="purchase-search">Search Item</label>
@@ -244,58 +294,118 @@ function TotalPurchase() {
       </div>
 
       <section className={styles.tableSection}>
-        <h3 className={styles.sectionHeading}>Purchase Details</h3>
-        <div className={styles.tableWrapper}>
-          <table className={`${styles.purchaseTable} ${styles.purchaseDetailsTable}`}>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Item Description</th>
-                <th className={styles.textRight}>QTY</th>
-                <th className={styles.textRight}>Purchase Price</th>
-                <th className={styles.textRight}>Selling Price</th>
-                <th className={styles.textRight}>Total Purchase</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visiblePurchases.length ? visiblePurchases.flatMap((purchase) =>
-                purchase.items.map((item, index) => (
-                  <tr key={`${purchase.id}-${item.id}`}>
-                    {index === 0 ? <td className={styles.bold} rowSpan={purchase.items.length}>{dateLabel(purchase)}</td> : null}
-                    <td>{item.productName}</td>
-                    <td className={styles.textRight}>{item.quantity}</td>
-                    <td className={styles.textRight}>{money(item.unitPrice)}</td>
-                    <td className={styles.textRight}>{money(item.sellingPrice)}</td>
-                    <td className={styles.textRight}>{money(item.totalPrice)}</td>
-                    {index === 0 ? (
-                      <td rowSpan={purchase.items.length}>
-                        <div className={styles.actionBtnGroup}>
-                          <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
-                          <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
-                            {working === purchase.id ? "Deleting…" : "Delete"}
-                          </button>
-                        </div>
-                      </td>
-                    ) : null}
-                  </tr>
-                ))
-              ) : (
-                <tr><td colSpan="7" className={styles.noData}>No purchase items match these filters.</td></tr>
-              )}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan="5" className={`${styles.textRight} ${styles.bold}`}>
-                  {activeSupplier ? "Company total" : "Total purchase"}
-                </td>
-                <td className={`${styles.textRight} ${styles.bold}`}>{money(activeSupplier ? companyTotal : visibleTotal)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+        <h3 className={styles.sectionHeading}>{activeSupplier ? "Purchase Transactions" : "Purchase Details"}</h3>
+        {activeSupplier ? (
+          selectedTransactions.length ? selectedTransactions.map((purchase) => {
+            const transactionTotal = Number(purchase.totalAmount) || 0;
+            const transactionPaid = Number(purchase.paidAmount) || 0;
+            const transactionDue = Math.max(0, Number((transactionTotal - transactionPaid).toFixed(2)));
+            return (
+              <article className={styles.transactionCard} key={purchase.id}>
+                <div className={styles.transactionHeader}>
+                  <h4>Purchase on {dateLabel(purchase)}</h4>
+                  <div className={styles.actionBtnGroup} data-html2canvas-ignore="true">
+                    <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
+                    <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
+                      {working === purchase.id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
+                </div>
+                <div className={styles.tableWrapper}>
+                  <table className={`${styles.purchaseTable} ${styles.transactionTable}`}>
+                    <thead>
+                      <tr>
+                        <th>Item Description</th>
+                        <th className={styles.textRight}>QTY</th>
+                        <th className={styles.textRight}>Purchase Price</th>
+                        <th className={styles.textRight}>Selling Price</th>
+                        <th className={styles.textRight}>Total Purchase</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {purchase.items.map((item) => (
+                        <tr key={`${purchase.id}-${item.id}`}>
+                          <td>{item.productName}</td>
+                          <td className={styles.textRight}>{item.quantity}</td>
+                          <td className={styles.textRight}>{money(item.unitPrice)}</td>
+                          <td className={styles.textRight}>{money(item.sellingPrice)}</td>
+                          <td className={styles.textRight}>{money(item.totalPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Transaction Total</td>
+                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionTotal)}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Paid</td>
+                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionPaid)}</td>
+                      </tr>
+                      <tr>
+                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Due</td>
+                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionDue)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </article>
+            );
+          }) : (
+            <p className={styles.noData}>No purchase transactions match these filters.</p>
+          )
+        ) : (
+          <div className={styles.tableWrapper}>
+            <table className={`${styles.purchaseTable} ${styles.purchaseDetailsTable}`}>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Item Description</th>
+                  <th className={styles.textRight}>QTY</th>
+                  <th className={styles.textRight}>Purchase Price</th>
+                  <th className={styles.textRight}>Selling Price</th>
+                  <th className={styles.textRight}>Total Purchase</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePurchases.length ? visiblePurchases.flatMap((purchase) =>
+                  purchase.items.map((item, index) => (
+                    <tr key={`${purchase.id}-${item.id}`}>
+                      {index === 0 ? <td className={styles.bold} rowSpan={purchase.items.length}>{dateLabel(purchase)}</td> : null}
+                      <td>{item.productName}</td>
+                      <td className={styles.textRight}>{item.quantity}</td>
+                      <td className={styles.textRight}>{money(item.unitPrice)}</td>
+                      <td className={styles.textRight}>{money(item.sellingPrice)}</td>
+                      <td className={styles.textRight}>{money(item.totalPrice)}</td>
+                      {index === 0 ? (
+                        <td rowSpan={purchase.items.length}>
+                          <div className={styles.actionBtnGroup}>
+                            <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
+                            <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
+                              {working === purchase.id ? "Deleting…" : "Delete"}
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))
+                ) : (
+                  <tr><td colSpan="7" className={styles.noData}>No purchase items match these filters.</td></tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan="5" className={`${styles.textRight} ${styles.bold}`}>Total purchase</td>
+                  <td className={`${styles.textRight} ${styles.bold}`}>{money(visibleTotal)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </section>
+      </div>
 
       {!activeSupplier ? (
         <section className={styles.tableSection}>

@@ -75,6 +75,33 @@
   background: #dbeafe;
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pdfButton {
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 16px;
+  color: #fff;
+  background: #2563eb;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pdfButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.supplierPdfContent {
+  padding: 0;
+  background: #fff;
+}
+
 .supplierBanner {
   display: flex;
   flex-direction: column;
@@ -126,8 +153,36 @@
   font-weight: 800;
 }
 
+.transactionCard {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
+}
+
+.transactionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.transactionHeader h4 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 800;
+}
+
 .purchaseDetailsTable {
   min-width: 900px;
+}
+
+.transactionTable {
+  min-width: 700px;
 }
 
 .companySummaryTable {
@@ -294,10 +349,19 @@
   background-color: #1e293b !important;
 }
 
+.supplierPdfContent .purchaseTable tbody tr:hover {
+  background-color: #fff !important;
+}
+
 .purchaseTable tbody tr:hover td {
   background-color: transparent !important;
   color: #ffffff !important;
   border-bottom-color: #334155;
+}
+
+.supplierPdfContent .purchaseTable tbody tr:hover td {
+  color: var(--text-main) !important;
+  border-bottom-color: var(--border-color);
 }
 
 .purchaseTable tfoot {
@@ -444,5 +508,14 @@
 
   .supplierBanner strong {
     font-size: 18px;
+  }
+
+  .transactionCard {
+    padding: 12px;
+  }
+
+  .transactionHeader {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
