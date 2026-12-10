@@ -147,3 +147,16 @@ export const saveServicingDocumentPdf = async (
   );
   await writePdfFile(companyDirectory, blob, fileName);
 };
+
+export const savePurchaseSupplierPdf = async (
+  rootHandle,
+  blob,
+  { supplierName, fileName }
+) => {
+  const appDirectory = await rootHandle.getDirectoryHandle(APP_FOLDER_NAME, { create: true });
+  const supplierDirectory = await appDirectory.getDirectoryHandle(
+    safeName(supplierName, 'Unknown Supplier'),
+    { create: true }
+  );
+  await writePdfFile(supplierDirectory, blob, fileName);
+};

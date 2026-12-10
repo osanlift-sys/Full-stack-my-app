@@ -108,7 +108,7 @@
 
 .supplierPdfDocument {
   box-sizing: border-box;
-  width: 1100px;
+  width: 850px;
   padding: 8px;
   background: #fff;
   color: #1e293b;
@@ -174,14 +174,14 @@
 
 .supplierPdfTable {
   width: 100%;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .supplierPdfTable > thead th {
   padding: 8px;
   background: #1e3a8a;
   color: #fff;
-  font-size: 9px;
+  font-size: 10px;
   text-align: left;
   text-transform: uppercase;
 }
@@ -193,23 +193,23 @@
 }
 
 .supplierPdfTable > tbody > tr > td:first-child {
-  width: 78px;
+  width: 68px;
 }
 
-.supplierPdfTable > tbody > tr > td:nth-last-child(-n + 3) {
+.supplierPdfTable > tbody > tr > td:nth-child(n + 3):nth-child(-n + 5) {
   width: 90px;
 }
 
 .supplierPdfItemsTable {
   width: 80%;
-  font-size: 8px;
+  font-size: 9px;
 }
 
 .supplierPdfItemsTable th {
   padding: 5px;
   background: #dce8f9;
   color: #1e293b;
-  font-size: 8px;
+  font-size: 9px;
   text-align: left;
   text-transform: uppercase;
 }
@@ -229,7 +229,7 @@
 
 .supplierPdfTable > thead th:last-child,
 .supplierPdfTable > tbody > tr > td:last-child {
-  width: 120px;
+  width: 110px;
 }
 
 .supplierPdfActions {

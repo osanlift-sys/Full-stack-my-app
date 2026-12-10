@@ -9,6 +9,11 @@ import {
   fetchTotalPurchase,
   renamePurchaseSupplier,
 } from "../../Fetures/Inventory/TotalPurchaseSlice";
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePurchaseSupplierPdf,
+} from "../../utils/offerPdfStorage";
 import styles from "./TotalPurchase.module.css";
 
 const months = [
@@ -268,16 +273,22 @@ function TotalPurchase() {
       setActionError("There is no supplier purchase data to download.");
       return;
     }
+    if (!isOfferPdfStorageSupported()) {
+      setActionError("Saving to D: drive requires Chrome or Edge with folder access enabled.");
+      return;
+    }
 
     setIsGeneratingPdf(true);
     setActionError("");
     const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
+    const fileName = `Purchase_Supplier_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`;
     try {
+      const rootHandle = await requestOfferPdfDirectory();
       const element = supplierDetailsRef.current;
       if (!element) throw new Error("Supplier purchase report is not available.");
-      await html2pdf().set({
+      const pdf = await html2pdf().set({
         margin: [10, 8, 10, 8],
-        filename: `Purchase_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        filename: fileName,
         image: { type: "jpeg", quality: 0.98 },
         html2canvas: {
           scale: 2,
@@ -287,12 +298,20 @@ function TotalPurchase() {
           backgroundColor: "#ffffff",
           windowWidth: 1200,
         },
-        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"] },
-      }).from(element).save();
+      }).from(element).toPdf().get("pdf");
+      await savePurchaseSupplierPdf(rootHandle, pdf.output("blob"), {
+        supplierName: activeSupplier,
+        fileName,
+      });
     } catch (pdfError) {
-      console.error("Supplier purchase PDF generation failed:", pdfError);
-      setActionError("Could not download the supplier purchase PDF.");
+      if (pdfError.name === "AbortError") {
+        setActionError("Folder selection was cancelled; the supplier PDF was not saved.");
+      } else {
+        console.error("Supplier purchase PDF generation failed:", pdfError);
+        setActionError(`Could not save supplier PDF: ${pdfError.message || "Unknown error."}`);
+      }
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -317,10 +336,11 @@ function TotalPurchase() {
             <button
               type="button"
               className={styles.pdfButton}
+              title="Select the D: drive root on first use. Saved under Osan Lift\\supplier company name."
               onClick={downloadSupplierPdf}
               disabled={isGeneratingPdf || selectedTransactions.length === 0}
             >
-              {isGeneratingPdf ? "Generating PDF…" : "Download Supplier PDF"}
+              {isGeneratingPdf ? "Saving PDF…" : "Save Supplier PDF"}
             </button>
             <button className={styles.secondaryButton} onClick={() => navigate("/InventoryBilling/TotalPurchase")}>
               Back to Summary
