@@ -115,23 +115,23 @@
   text-align: left;
 }
 
-.itemTable {
-  width: 100%;
-  min-width: 430px;
-  border-collapse: collapse;
+.tableSection {
+  margin-bottom: 25px;
 }
 
-.itemTable th,
-.itemTable td {
-  padding: 7px 8px;
-  border: 1px solid var(--border-color);
-  font-size: 12px;
-  text-align: left;
+.sectionHeading {
+  margin: 0 0 12px;
+  color: var(--text-main);
+  font-size: 18px;
+  font-weight: 800;
 }
 
-.itemTable th {
-  background: #f8fafc;
-  color: #334155;
+.purchaseDetailsTable {
+  min-width: 900px;
+}
+
+.companySummaryTable {
+  min-width: 560px;
 }
 
 /* Summary Card */
