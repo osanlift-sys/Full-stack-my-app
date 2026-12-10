@@ -45,6 +45,85 @@ const toIsoDate = (value) => {
   return `${match[3]}-${match[1]}-${match[2]}`;
 };
 
+function SupplierPurchasePdf({ supplierName, purchases, totalAmount, paidAmount, dueAmount }) {
+  return (
+    <div className={styles.supplierPdfDocument}>
+      <header className={styles.supplierPdfTitle}>
+        <span>PURCHASE SUPPLIER DETAILS</span>
+        <h1>{supplierName.toUpperCase()}</h1>
+      </header>
+
+      <div className={styles.supplierPdfSummary}>
+        <div>
+          <span>Purchase Transactions</span>
+          <strong>{purchases.length}</strong>
+        </div>
+        <div>
+          <span>Total Purchase</span>
+          <strong>{money(totalAmount)}</strong>
+        </div>
+      </div>
+
+      <table className={styles.supplierPdfTable}>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Purchased Items</th>
+            <th>Total</th>
+            <th>Paid</th>
+            <th>Due</th>
+          </tr>
+        </thead>
+        <tbody>
+          {purchases.map((purchase) => {
+            const transactionTotal = Number(purchase.totalAmount) || 0;
+            const transactionPaid = Number(purchase.paidAmount) || 0;
+            const transactionDue = Math.max(0, Number((transactionTotal - transactionPaid).toFixed(2)));
+            return (
+              <tr key={purchase.id}>
+                <td>{dateLabel(purchase)}</td>
+                <td>
+                  <table className={styles.supplierPdfItemsTable}>
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {purchase.items.map((item) => (
+                        <tr key={`${purchase.id}-${item.id}`}>
+                          <td>{item.productName}</td>
+                          <td>{item.quantity}</td>
+                          <td>{money(item.unitPrice)}</td>
+                          <td>{money(item.totalPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </td>
+                <td>{money(transactionTotal)}</td>
+                <td>{money(transactionPaid)}</td>
+                <td>{money(transactionDue)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan="2">Company total</td>
+            <td>{money(totalAmount)}</td>
+            <td>{money(paidAmount)}</td>
+            <td>{money(dueAmount)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
 function TotalPurchase() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -171,6 +250,9 @@ function TotalPurchase() {
     setActionError("");
     const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
     try {
+      await new Promise((resolve) => window.requestAnimationFrame(resolve));
+      const element = supplierDetailsRef.current;
+      if (!element) throw new Error("Supplier purchase report is not available.");
       await html2pdf().set({
         margin: [10, 8, 10, 8],
         filename: `Purchase_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`,
@@ -184,8 +266,8 @@ function TotalPurchase() {
           windowWidth: 1200,
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "landscape" },
-        pagebreak: { mode: ["avoid-all", "css", "legacy"] },
-      }).from(supplierDetailsRef.current).save();
+        pagebreak: { mode: ["css", "legacy"] },
+      }).from(element).save();
     } catch (pdfError) {
       console.error("Supplier purchase PDF generation failed:", pdfError);
       setActionError("Could not download the supplier purchase PDF.");
@@ -233,8 +315,20 @@ function TotalPurchase() {
 
       <div
         ref={activeSupplier ? supplierDetailsRef : null}
-        className={activeSupplier ? styles.supplierPdfContent : undefined}
+        className={activeSupplier
+          ? `${styles.supplierPdfContent} ${isGeneratingPdf ? styles.supplierPdfExport : ""}`
+          : undefined}
       >
+      {activeSupplier && isGeneratingPdf ? (
+        <SupplierPurchasePdf
+          supplierName={activeSupplier}
+          purchases={selectedTransactions}
+          totalAmount={companyTotal}
+          paidAmount={companyPaid}
+          dueAmount={companyDue}
+        />
+      ) : (
+      <>
       {activeSupplier ? (
         <>
           <div className={styles.supplierBanner}>
@@ -405,6 +499,8 @@ function TotalPurchase() {
           </div>
         )}
       </section>
+      </>
+      )}
       </div>
 
       {!activeSupplier ? (
