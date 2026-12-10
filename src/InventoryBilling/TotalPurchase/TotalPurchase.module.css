@@ -202,6 +202,7 @@
 
 .supplierPdfItemsTable {
   width: 90%;
+  table-layout: fixed;
   font-size: 10px;
 }
 
@@ -212,11 +213,30 @@
   font-size: 10px;
   text-align: left;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .supplierPdfItemsTable td {
   padding: 4px 5px;
   border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.supplierPdfItemsTable th:first-child,
+.supplierPdfItemsTable td:first-child {
+  width: 40%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.supplierPdfItemsTable th:nth-child(2),
+.supplierPdfItemsTable td:nth-child(2) {
+  width: 12%;
+}
+
+.supplierPdfItemsTable th:nth-child(n + 3),
+.supplierPdfItemsTable td:nth-child(n + 3) {
+  width: 24%;
 }
 
 .supplierPdfTable > tfoot td {
