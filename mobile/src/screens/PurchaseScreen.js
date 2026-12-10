@@ -93,8 +93,8 @@ function Notice({ children, error = false }) {
   );
 }
 
-export default function PurchaseScreen({ initialView = "entry" }) {
-  const [view, setView] = useState(initialView);
+export default function PurchaseScreen({ initialView = "entry", initialSupplier = "" }) {
+  const [view, setView] = useState(initialSupplier ? "detail" : initialView);
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,7 +110,7 @@ export default function PurchaseScreen({ initialView = "entry" }) {
   const [formMessageIsSuccess, setFormMessageIsSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [selectedSupplier, setSelectedSupplier] = useState("");
+  const [selectedSupplier, setSelectedSupplier] = useState(initialSupplier);
 
   const [searchItem, setSearchItem] = useState("");
   const [specificDate, setSpecificDate] = useState("");

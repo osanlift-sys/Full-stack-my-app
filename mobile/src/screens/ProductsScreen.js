@@ -51,6 +51,7 @@ export default function ProductsScreen({ user }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState("");
   const [settledSearch, setSettledSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -97,18 +98,27 @@ export default function ProductsScreen({ user }) {
   }, [search]);
 
   useEffect(() => {
-    loadProducts();
+    const initialLoad = setTimeout(loadProducts, 0);
     const timer = setInterval(() => loadProducts(true), syncIntervalMs);
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "active") loadProducts(true);
     });
     return () => {
       clearInterval(timer);
+      clearTimeout(initialLoad);
       listener.remove();
     };
   }, [loadProducts]);
 
   const visibleProducts = useMemo(() => products, [products]);
+  const categories = useMemo(() => [...new Set(
+    products.map((product) => product.category?.name).filter(Boolean)
+  )], [products]);
+  const filteredProducts = useMemo(() =>
+    categoryFilter
+      ? visibleProducts.filter((product) => product.category?.name === categoryFilter)
+      : visibleProducts,
+  [categoryFilter, visibleProducts]);
 
   function openCreate() {
     setEditingProduct(null);
@@ -259,7 +269,7 @@ export default function ProductsScreen({ user }) {
       >
         <View style={styles.heading}>
           <View>
-            <Text style={styles.eyebrow}>SHARED INVENTORY</Text>
+            <Text style={styles.eyebrow}>INVENTORY</Text>
             <Text style={styles.title}>Products</Text>
             <Text style={styles.subtitle}>{total} products in your catalog</Text>
           </View>
@@ -272,11 +282,24 @@ export default function ProductsScreen({ user }) {
 
         <TextInput
           onChangeText={setSearch}
-          placeholder="Search name, SKU or description"
+          placeholder="⌕  Search items..."
           placeholderTextColor={colors.muted}
           style={styles.search}
           value={search}
         />
+        <ScrollView horizontal contentContainerStyle={styles.categoryFilters} showsHorizontalScrollIndicator={false}>
+          {["", ...categories].map((category) => (
+            <Pressable
+              key={category || "all"}
+              onPress={() => setCategoryFilter(category)}
+              style={[styles.categoryChip, categoryFilter === category && styles.categoryChipSelected]}
+            >
+              <Text style={[styles.categoryText, categoryFilter === category && styles.categoryTextSelected]}>
+                {category || "All"}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
         {error ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
@@ -285,7 +308,7 @@ export default function ProductsScreen({ user }) {
         ) : null}
         {loading ? (
           <ActivityIndicator color={colors.accent} size="large" style={styles.loader} />
-        ) : visibleProducts.length ? visibleProducts.map((product) => (
+        ) : filteredProducts.length ? filteredProducts.map((product) => (
           <View key={product.id} style={styles.productCard}>
             <View style={styles.productHeading}>
               <View style={styles.productIdentity}>
@@ -447,21 +470,26 @@ const styles = StyleSheet.create({
   eyebrow: { color: colors.accent, fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
   title: { color: colors.text, fontSize: 27, fontWeight: "800", marginTop: 6 },
   subtitle: { color: colors.muted, fontSize: 12, marginTop: 5 },
-  addButton: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 15, paddingVertical: 11 },
-  addButtonText: { color: colors.background, fontSize: 13, fontWeight: "800" },
+  addButton: { backgroundColor: colors.brandAccent, borderRadius: 22, paddingHorizontal: 15, paddingVertical: 11 },
+  addButtonText: { color: "#ffffff", fontSize: 13, fontWeight: "800" },
   search: {
     backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 12,
     borderWidth: 1, color: colors.text, fontSize: 14, marginBottom: 16, minHeight: 48, paddingHorizontal: 14,
   },
+  categoryFilters: { gap: 7, marginBottom: 14 },
+  categoryChip: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 18, borderWidth: 1, paddingHorizontal: 13, paddingVertical: 7 },
+  categoryChipSelected: { backgroundColor: colors.nav, borderColor: colors.nav },
+  categoryText: { color: colors.muted, fontSize: 11, fontWeight: "700" },
+  categoryTextSelected: { color: "#ffffff" },
   loader: { marginTop: 45 },
-  productCard: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 14, borderWidth: 1, marginBottom: 12, padding: 15 },
+  productCard: { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: 15, borderWidth: 1, marginBottom: 12, padding: 15, shadowColor: "#173d72", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 1 },
   productHeading: { alignItems: "flex-start", flexDirection: "row", justifyContent: "space-between" },
   productIdentity: { flex: 1, paddingRight: 10 },
   productName: { color: colors.text, fontSize: 16, fontWeight: "700" },
   sku: { color: colors.muted, fontSize: 12, marginTop: 5 },
   status: { borderRadius: 20, fontSize: 9, fontWeight: "800", overflow: "hidden", paddingHorizontal: 8, paddingVertical: 5 },
-  active: { backgroundColor: "#153c36", color: colors.accent },
-  inactive: { backgroundColor: "#39252a", color: "#ff9c9c" },
+  active: { backgroundColor: "#def5e9", color: colors.success },
+  inactive: { backgroundColor: "#fff0df", color: colors.brandAccent },
   productStats: { borderBottomColor: colors.border, borderBottomWidth: 1, flexDirection: "row", gap: 20, marginTop: 18, paddingBottom: 14 },
   statLabel: { color: colors.muted, fontSize: 9, fontWeight: "700", letterSpacing: 0.6 },
   statValue: { color: colors.text, fontSize: 14, fontWeight: "700", marginTop: 5 },

@@ -1,8 +1,10 @@
 # Osan Lift mobile app
 
-The Expo app uses the same `/api/v1` REST API and database as the web app. Its current native screens include a role-aware dashboard, employee/client account profiles, product inventory management, purchase entry and supplier summaries, and an Admin Panel for accounts, signup approvals, employee permissions, and companies. The interface uses the company logo's blue as its primary color and orange as an accent. Purchase creation, editing, and deletion are saved through the shared backend, which updates product stock and purchase prices transactionally. Dashboard, inventory, and purchase data refresh every 30 seconds while their screens are open and when the app returns to the foreground.
+The Expo app uses the same `/api/v1` REST API and database as the web app. Its role-aware workspace navigation includes Home, Services, AI Bay and income sections, Clients and client documents, Projects and nested service schedules/checklists, Inventory and purchase summaries, Sales, Employee data and payroll, Technical Support and quotations, Reports, Notifications, and the Admin Panel. Detail pages are opened from their parent records and use the native back control.
 
-Other web header workspaces, including Clients, Projects, Employee data, and AI Bay, are not yet available as native mobile screens.
+Native layouts adapt wide tables into searchable, refreshable cards and use touch-friendly forms and confirmation dialogs. Purchase entry and supplier summaries use the shared backend, which updates stock and purchase prices transactionally. Dashboard, inventory, and purchase data refresh every 30 seconds while their screens are open and when the app returns to the foreground.
+
+Some browser-specific workflows do not have a native equivalent yet: HTML-to-PDF downloads and the web app's D-drive folder selection, support-request file attachments, and browser-launched WhatsApp links. These remain available in the web app; mobile does not currently offer those actions.
 
 ## Requirements
 
