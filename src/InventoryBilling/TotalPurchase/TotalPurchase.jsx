@@ -45,9 +45,16 @@ const toIsoDate = (value) => {
   return `${match[3]}-${match[1]}-${match[2]}`;
 };
 
-function SupplierPurchasePdf({ supplierName, purchases, totalAmount, paidAmount, dueAmount }) {
+function SupplierPurchasePdf({
+  supplierName,
+  purchases,
+  totalAmount,
+  paidAmount,
+  dueAmount,
+  reportRef,
+}) {
   return (
-    <div className={styles.supplierPdfDocument}>
+    <div ref={reportRef} className={styles.supplierPdfDocument}>
       <header className={styles.supplierPdfTitle}>
         <span>PURCHASE SUPPLIER DETAILS</span>
         <h1>{supplierName.toUpperCase()}</h1>
@@ -250,7 +257,6 @@ function TotalPurchase() {
     setActionError("");
     const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
     try {
-      await new Promise((resolve) => window.requestAnimationFrame(resolve));
       const element = supplierDetailsRef.current;
       if (!element) throw new Error("Supplier purchase report is not available.");
       await html2pdf().set({
@@ -313,194 +319,118 @@ function TotalPurchase() {
       {error ? <p role="alert" className={styles.errorBanner}>Purchase refresh failed: {error}</p> : null}
       {actionError ? <p role="alert" className={styles.errorBanner}>{actionError}</p> : null}
 
-      <div
-        ref={activeSupplier ? supplierDetailsRef : null}
-        className={activeSupplier
-          ? `${styles.supplierPdfContent} ${isGeneratingPdf ? styles.supplierPdfExport : ""}`
-          : undefined}
-      >
-      {activeSupplier && isGeneratingPdf ? (
-        <SupplierPurchasePdf
-          supplierName={activeSupplier}
-          purchases={selectedTransactions}
-          totalAmount={companyTotal}
-          paidAmount={companyPaid}
-          dueAmount={companyDue}
-        />
-      ) : (
-      <>
-      {activeSupplier ? (
-        <>
-          <div className={styles.supplierBanner}>
-            <span>PURCHASE SUPPLIER DETAILS</span>
-            <strong>{activeSupplier.toUpperCase()}</strong>
-          </div>
-          <div className={styles.summaryCards}>
-            <div className={styles.card}>
-              <h4>Purchase Transactions</h4>
-              <h3>{selectedTransactions.length}</h3>
+      <div className={activeSupplier ? styles.supplierPdfContent : undefined}>
+        <div className={styles.filterCard} data-html2canvas-ignore={activeSupplier ? "true" : undefined}>
+          <div className={styles.filterGrid}>
+            <div className={styles.filterItem}>
+              <label htmlFor="purchase-search">Search Item</label>
+              <input id="purchase-search" type="text" placeholder="Item name..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
             </div>
-            <div className={styles.card}>
-              <h4>Total Purchase</h4>
-              <h3>{money(companyTotal)}</h3>
+            <div className={styles.filterItem}>
+              <label htmlFor="purchase-date-filter">Specific Date</label>
+              <input id="purchase-date-filter" type="text" placeholder="mm/dd/yyyy" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
             </div>
-            <div className={styles.card}>
-              <h4>Paid</h4>
-              <h3>{money(companyPaid)}</h3>
+            <div className={styles.filterItem}>
+              <label htmlFor="purchase-month-filter">Month</label>
+              <select id="purchase-month-filter" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
+                <option value="">All Months</option>
+                {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
+              </select>
             </div>
-            <div className={styles.card}>
-              <h4>Due</h4>
-              <h3>{money(companyDue)}</h3>
+            <div className={styles.filterItem}>
+              <label htmlFor="purchase-day-filter">Day</label>
+              <select id="purchase-day-filter" value={selectedDay} onChange={(event) => setSelectedDay(event.target.value)}>
+                <option value="">All Days</option>
+                {Array.from({ length: 31 }, (_, index) => index + 1)
+                  .map((day) => <option key={day} value={day}>{day}</option>)}
+              </select>
             </div>
-          </div>
-        </>
-      ) : null}
-
-      <div className={styles.filterCard} data-html2canvas-ignore={activeSupplier ? "true" : undefined}>
-        <div className={styles.filterGrid}>
-          <div className={styles.filterItem}>
-            <label htmlFor="purchase-search">Search Item</label>
-            <input id="purchase-search" type="text" placeholder="Item name..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
-          </div>
-          <div className={styles.filterItem}>
-            <label htmlFor="purchase-date-filter">Specific Date</label>
-            <input id="purchase-date-filter" type="text" placeholder="mm/dd/yyyy" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
-          </div>
-          <div className={styles.filterItem}>
-            <label htmlFor="purchase-month-filter">Month</label>
-            <select id="purchase-month-filter" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
-              <option value="">All Months</option>
-              {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
-            </select>
-          </div>
-          <div className={styles.filterItem}>
-            <label htmlFor="purchase-day-filter">Day</label>
-            <select id="purchase-day-filter" value={selectedDay} onChange={(event) => setSelectedDay(event.target.value)}>
-              <option value="">All Days</option>
-              {Array.from({ length: 31 }, (_, index) => index + 1)
-                .map((day) => <option key={day} value={day}>{day}</option>)}
-            </select>
-          </div>
-          <div className={`${styles.filterItem} ${styles.btnBox}`}>
-            <button className={styles.resetBtn} onClick={resetFilters}>Reset Filters</button>
+            <div className={`${styles.filterItem} ${styles.btnBox}`}>
+              <button className={styles.resetBtn} onClick={resetFilters}>Reset Filters</button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <section className={styles.tableSection}>
-        <h3 className={styles.sectionHeading}>{activeSupplier ? "Purchase Transactions" : "Purchase Details"}</h3>
         {activeSupplier ? (
-          selectedTransactions.length ? selectedTransactions.map((purchase) => {
-            const transactionTotal = Number(purchase.totalAmount) || 0;
-            const transactionPaid = Number(purchase.paidAmount) || 0;
-            const transactionDue = Math.max(0, Number((transactionTotal - transactionPaid).toFixed(2)));
-            return (
-              <article className={styles.transactionCard} key={purchase.id}>
-                <div className={styles.transactionHeader}>
-                  <h4>Purchase on {dateLabel(purchase)}</h4>
-                  <div className={styles.actionBtnGroup} data-html2canvas-ignore="true">
+          <>
+            <div className={styles.supplierReportViewport}>
+              <SupplierPurchasePdf
+                reportRef={supplierDetailsRef}
+                supplierName={activeSupplier}
+                purchases={selectedTransactions}
+                totalAmount={companyTotal}
+                paidAmount={companyPaid}
+                dueAmount={companyDue}
+              />
+            </div>
+            <div className={styles.transactionActions} data-html2canvas-ignore="true">
+              <h3 className={styles.sectionHeading}>Manage Transactions</h3>
+              {selectedTransactions.map((purchase) => (
+                <div className={styles.transactionActionRow} key={purchase.id}>
+                  <span>Purchase on {dateLabel(purchase)} · {money(purchase.totalAmount)}</span>
+                  <div className={styles.actionBtnGroup}>
                     <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
                     <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
                       {working === purchase.id ? "Deleting…" : "Delete"}
                     </button>
                   </div>
                 </div>
-                <div className={styles.tableWrapper}>
-                  <table className={`${styles.purchaseTable} ${styles.transactionTable}`}>
-                    <thead>
-                      <tr>
-                        <th>Item Description</th>
-                        <th className={styles.textRight}>QTY</th>
-                        <th className={styles.textRight}>Purchase Price</th>
-                        <th className={styles.textRight}>Selling Price</th>
-                        <th className={styles.textRight}>Total Purchase</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {purchase.items.map((item) => (
-                        <tr key={`${purchase.id}-${item.id}`}>
-                          <td>{item.productName}</td>
-                          <td className={styles.textRight}>{item.quantity}</td>
-                          <td className={styles.textRight}>{money(item.unitPrice)}</td>
-                          <td className={styles.textRight}>{money(item.sellingPrice)}</td>
-                          <td className={styles.textRight}>{money(item.totalPrice)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Transaction Total</td>
-                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionTotal)}</td>
-                      </tr>
-                      <tr>
-                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Paid</td>
-                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionPaid)}</td>
-                      </tr>
-                      <tr>
-                        <td colSpan="4" className={`${styles.textRight} ${styles.bold}`}>Due</td>
-                        <td className={`${styles.textRight} ${styles.bold}`}>{money(transactionDue)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </article>
-            );
-          }) : (
-            <p className={styles.noData}>No purchase transactions match these filters.</p>
-          )
+              ))}
+            </div>
+          </>
         ) : (
-          <div className={styles.tableWrapper}>
-            <table className={`${styles.purchaseTable} ${styles.purchaseDetailsTable}`}>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Item Description</th>
-                  <th className={styles.textRight}>QTY</th>
-                  <th className={styles.textRight}>Purchase Price</th>
-                  <th className={styles.textRight}>Selling Price</th>
-                  <th className={styles.textRight}>Total Purchase</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visiblePurchases.length ? visiblePurchases.flatMap((purchase) =>
-                  purchase.items.map((item, index) => (
-                    <tr key={`${purchase.id}-${item.id}`}>
-                      {index === 0 ? <td className={styles.bold} rowSpan={purchase.items.length}>{dateLabel(purchase)}</td> : null}
-                      <td>{item.productName}</td>
-                      <td className={styles.textRight}>{item.quantity}</td>
-                      <td className={styles.textRight}>{money(item.unitPrice)}</td>
-                      <td className={styles.textRight}>{money(item.sellingPrice)}</td>
-                      <td className={styles.textRight}>{money(item.totalPrice)}</td>
-                      {index === 0 ? (
-                        <td rowSpan={purchase.items.length}>
-                          <div className={styles.actionBtnGroup}>
-                            <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
-                            <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
-                              {working === purchase.id ? "Deleting…" : "Delete"}
-                            </button>
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))
-                ) : (
-                  <tr><td colSpan="7" className={styles.noData}>No purchase items match these filters.</td></tr>
-                )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan="5" className={`${styles.textRight} ${styles.bold}`}>Total purchase</td>
-                  <td className={`${styles.textRight} ${styles.bold}`}>{money(visibleTotal)}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+          <section className={styles.tableSection}>
+            <h3 className={styles.sectionHeading}>Purchase Details</h3>
+            <div className={styles.tableWrapper}>
+              <table className={`${styles.purchaseTable} ${styles.purchaseDetailsTable}`}>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Item Description</th>
+                    <th className={styles.textRight}>QTY</th>
+                    <th className={styles.textRight}>Purchase Price</th>
+                    <th className={styles.textRight}>Selling Price</th>
+                    <th className={styles.textRight}>Total Purchase</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePurchases.length ? visiblePurchases.flatMap((purchase) =>
+                    purchase.items.map((item, index) => (
+                      <tr key={`${purchase.id}-${item.id}`}>
+                        {index === 0 ? <td className={styles.bold} rowSpan={purchase.items.length}>{dateLabel(purchase)}</td> : null}
+                        <td>{item.productName}</td>
+                        <td className={styles.textRight}>{item.quantity}</td>
+                        <td className={styles.textRight}>{money(item.unitPrice)}</td>
+                        <td className={styles.textRight}>{money(item.sellingPrice)}</td>
+                        <td className={styles.textRight}>{money(item.totalPrice)}</td>
+                        {index === 0 ? (
+                          <td rowSpan={purchase.items.length}>
+                            <div className={styles.actionBtnGroup}>
+                              <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
+                              <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
+                                {working === purchase.id ? "Deleting…" : "Delete"}
+                              </button>
+                            </div>
+                          </td>
+                        ) : null}
+                      </tr>
+                    ))
+                  ) : (
+                    <tr><td colSpan="7" className={styles.noData}>No purchase items match these filters.</td></tr>
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan="5" className={`${styles.textRight} ${styles.bold}`}>Total purchase</td>
+                    <td className={`${styles.textRight} ${styles.bold}`}>{money(visibleTotal)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
         )}
-      </section>
-      </>
-      )}
       </div>
 
       {!activeSupplier ? (
