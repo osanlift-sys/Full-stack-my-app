@@ -5,65 +5,59 @@ import { fetchAllPages } from "../../api/apiResources";
 const rejectRequest = (error, rejectWithValue) =>
   rejectWithValue(getApiErrorMessage(error));
 
-const toStockRow = (product) => ({
-  ...product,
-  ItemsName: product.name,
-  QTY: product.stockQuantity,
-  UnitPrice: product.unitPrice,
-  SalingPrice: product.sellingPrice,
-  TotalPrice: (Number(product.stockQuantity) * Number(product.unitPrice)).toFixed(2),
-});
-
 export const fetchTotalPurchase = createAsyncThunk(
   "totalPurchase/fetchTotalPurchase",
   async (_options, { rejectWithValue }) => {
     try {
-      return (await fetchAllPages("/products")).map(toStockRow);
+      return await fetchAllPages("/purchases");
     } catch (error) {
       return rejectRequest(error, rejectWithValue);
     }
   }
 );
 
-export const updatePurchaseItem = createAsyncThunk(
-  "totalPurchase/updatePurchaseItem",
-  async ({ id, updatedFields }, { getState, rejectWithValue }) => {
-    try {
-      const currentItem = getState().totalPurchase.items.find((item) => item.id === id);
-      if (!currentItem) throw new Error("The stock item is no longer available. Reload the list.");
-      const { data } = await apiClient.patch(`/products/${encodeURIComponent(id)}`, {
-        ...(updatedFields.ItemsName !== undefined ? { name: updatedFields.ItemsName } : {}),
-        ...(updatedFields.UnitPrice !== undefined ? { unitPrice: updatedFields.UnitPrice } : {}),
-        ...(updatedFields.SalingPrice !== undefined ? { sellingPrice: updatedFields.SalingPrice } : {}),
-      });
-      const quantityDelta = updatedFields.QTY === undefined
-        ? 0
-        : Number(updatedFields.QTY) - Number(currentItem.QTY);
-      let updatedProduct = data.product;
-      if (quantityDelta !== 0) {
-        const stockResponse = await apiClient.patch(`/products/${encodeURIComponent(id)}/stock`, {
-          direction: quantityDelta > 0 ? "IN" : "OUT",
-          quantity: String(Math.abs(quantityDelta)),
-          reason: "Manual stock correction",
-        });
-        updatedProduct = stockResponse.data.product;
-      }
-      return { id, updatedFields: {
-        ...updatedFields,
-        ...toStockRow(updatedProduct),
-      } };
-    } catch (error) {
-      return rejectRequest(error, rejectWithValue);
-    }
-  }
-);
-
-export const deletePurchaseItem = createAsyncThunk(
-  "totalPurchase/deletePurchaseItem",
+export const deletePurchaseTransaction = createAsyncThunk(
+  "totalPurchase/deletePurchaseTransaction",
   async (id, { rejectWithValue }) => {
     try {
-      await apiClient.delete(`/products/${encodeURIComponent(id)}`);
+      await apiClient.delete(`/purchases/${encodeURIComponent(id)}`);
       return id;
+    } catch (error) {
+      return rejectRequest(error, rejectWithValue);
+    }
+  }
+);
+
+export const renamePurchaseSupplier = createAsyncThunk(
+  "totalPurchase/renamePurchaseSupplier",
+  async ({ currentName, newName }, { rejectWithValue }) => {
+    try {
+      await apiClient.patch("/purchases/suppliers", { currentName, newName });
+      return { currentName, newName };
+    } catch (error) {
+      return rejectRequest(error, rejectWithValue);
+    }
+  }
+);
+
+export const deletePurchaseSupplier = createAsyncThunk(
+  "totalPurchase/deletePurchaseSupplier",
+  async (supplierName, { rejectWithValue }) => {
+    try {
+      await apiClient.delete(`/purchases/suppliers/${encodeURIComponent(supplierName)}`);
+      return supplierName;
+    } catch (error) {
+      return rejectRequest(error, rejectWithValue);
+    }
+  }
+);
+
+export const clearAllPurchaseData = createAsyncThunk(
+  "totalPurchase/clearAllPurchaseData",
+  async (_unused, { rejectWithValue }) => {
+    try {
+      await apiClient.delete("/purchases");
+      return true;
     } catch (error) {
       return rejectRequest(error, rejectWithValue);
     }
@@ -88,19 +82,29 @@ const totalPurchaseSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      .addCase(updatePurchaseItem.fulfilled, (state, action) => {
-        const index = state.items.findIndex((item) => item.id === action.payload.id);
-        if (index !== -1) state.items[index] = { ...state.items[index], ...action.payload.updatedFields };
-      })
-      .addCase(updatePurchaseItem.rejected, (state, action) => {
-        state.error = action.payload;
-      })
-      .addCase(deletePurchaseItem.fulfilled, (state, action) => {
+      .addCase(deletePurchaseTransaction.fulfilled, (state, action) => {
         state.items = state.items.filter((item) => item.id !== action.payload);
       })
-      .addCase(deletePurchaseItem.rejected, (state, action) => {
-        state.error = action.payload;
-      });
+      .addCase(renamePurchaseSupplier.fulfilled, (state, action) => {
+        state.items = state.items.map((item) => item.supplierName === action.payload.currentName
+          ? { ...item, supplierName: action.payload.newName }
+          : item);
+      })
+      .addCase(deletePurchaseSupplier.fulfilled, (state, action) => {
+        state.items = state.items.filter((item) => item.supplierName !== action.payload);
+      })
+      .addCase(clearAllPurchaseData.fulfilled, (state) => {
+        state.items = [];
+      })
+      .addMatcher(
+        (action) => [
+          deletePurchaseTransaction.rejected.type,
+          renamePurchaseSupplier.rejected.type,
+          deletePurchaseSupplier.rejected.type,
+          clearAllPurchaseData.rejected.type,
+        ].includes(action.type),
+        (state, action) => { state.error = action.payload; }
+      );
   },
 });
 

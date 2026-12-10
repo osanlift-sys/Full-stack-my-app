@@ -1,6 +1,6 @@
 # Osan Lift mobile app
 
-The Expo app uses the same `/api/v1` REST API and database as the web app. Its current native screens include a role-aware dashboard, employee/client account profiles, product inventory management, and an Admin Panel for accounts, signup approvals, employee permissions, and companies. The interface uses the company logo's blue as its primary color and orange as an accent. Product changes are written immediately through the backend product endpoints. Dashboard data refreshes every 30 seconds; mobile inventory refreshes every 30 seconds while its screen is open and when the app returns to the foreground. The web Total Purchase Inventory view also polls the same products endpoint every 30 seconds while visible.
+The Expo app uses the same `/api/v1` REST API and database as the web app. Its current native screens include a role-aware dashboard, employee/client account profiles, product inventory management, purchase entry and supplier summaries, and an Admin Panel for accounts, signup approvals, employee permissions, and companies. The interface uses the company logo's blue as its primary color and orange as an accent. Purchase creation, editing, and deletion are saved through the shared backend, which updates product stock and purchase prices transactionally. Dashboard, inventory, and purchase data refresh every 30 seconds while their screens are open and when the app returns to the foreground.
 
 Other web header workspaces, including Clients, Projects, Employee data, and AI Bay, are not yet available as native mobile screens.
 
@@ -39,7 +39,7 @@ Requests allow up to 60 seconds for the API, which can take time to wake after R
 
 The backend remains authoritative for roles and permissions. The app reflects the user role and inventory permissions returned by `/auth/me`; protected API routes enforce them again. If an account is inactive, pending, or lacks permission, the app displays the backend's explanation.
 
-There is no push/websocket transport in the current backend, so cross-device updates use polling rather than server-pushed events. A write from either client is immediately saved to the shared database; the open mobile inventory and web Total Purchase Inventory views observe product changes on their 30-second refresh, with pull-to-refresh/foreground refresh available in the mobile app.
+There is no push/websocket transport in the current backend, so cross-device updates use polling rather than server-pushed events. A write from either client is immediately saved to the shared database; the mobile Purchase and Total Purchase screens and the web purchase flow read the same transactions and observe changes on their 30-second refresh. Pull-to-refresh and foreground refresh are also available in the mobile app.
 
 ## Android APK with EAS
 

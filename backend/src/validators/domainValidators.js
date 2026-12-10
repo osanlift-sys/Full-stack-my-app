@@ -154,14 +154,30 @@ export const purchaseQuerySchema = z.object({
   ...dateRange,
   ...pagination,
 }).strict().refine(dateRangeValid, "The start date must not be after the end date.");
+const purchaseItemSchema = z.object({
+  productId: id.optional(),
+  productName: z.string().trim().min(1).max(200).optional(),
+  quantity,
+  unitPrice: amount.optional(),
+  sellingPrice: amount.optional(),
+}).strict().refine((item) => item.productId || item.productName, {
+  message: "Provide a product ID or product name.",
+});
 export const purchaseCreateSchema = z.object({
   purchasedAt: z.string().datetime().optional(),
   date: isoDate.optional(),
-  items: z.array(z.object({
-    productId: id,
-    quantity,
-  }).strict()).min(1).max(100),
+  supplierName: z.string().trim().min(1).max(200).default("Unspecified supplier"),
+  paidAmount: amount.default("0"),
+  items: z.array(purchaseItemSchema).min(1).max(100),
 }).strict().refine((data) => !(data.purchasedAt && data.date), {
   message: "Provide either purchasedAt or date, not both.",
   path: ["purchasedAt"],
 });
+export const purchaseUpdateSchema = purchaseCreateSchema;
+export const purchaseSupplierUpdateSchema = z.object({
+  currentName: z.string().trim().min(1).max(200),
+  newName: z.string().trim().min(1).max(200),
+}).strict();
+export const purchaseSupplierParamsSchema = z.object({
+  supplierName: z.string().trim().min(1).max(200),
+}).strict();

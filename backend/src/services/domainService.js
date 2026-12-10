@@ -887,10 +887,14 @@ export async function updateChecklistTask(user, projectId, checklistId, { taskId
 function serializePurchase(purchase) {
   return {
     id: purchase.id, purchasedAt: purchase.purchasedAt.toISOString(),
+    supplierName: purchase.supplierName || "Unspecified supplier",
     totalAmount: purchase.totalAmount.toString(),
+    paidAmount: purchase.paidAmount.toString(),
+    dueAmount: purchase.totalAmount.minus(purchase.paidAmount).toDecimalPlaces(2).toString(),
     items: purchase.items.map((item) => ({
       id: item.id, productId: item.productId, productName: item.productName,
-      quantity: item.quantity.toString(), unitPrice: item.unitPrice.toString(), totalPrice: item.totalPrice.toString(),
+      quantity: item.quantity.toString(), unitPrice: item.unitPrice.toString(),
+      sellingPrice: item.sellingPrice.toString(), totalPrice: item.totalPrice.toString(),
     })),
     createdAt: purchase.createdAt.toISOString(),
   };
@@ -929,50 +933,228 @@ export function calculatePurchaseLines(items, products) {
     };
   });
 }
-export async function createPurchase(user, data) {
-  requirePermission(user, "inventory_action_stock", "inventory_action_products");
-  const quantities = new Map();
-  for (const item of data.items) {
-    quantities.set(item.productId, (quantities.get(item.productId) || zero).plus(decimal(item.quantity)));
+const purchaseInclude = { items: { orderBy: { id: "asc" } } };
+const purchaseAmount = (lines) => lines
+  .reduce((sum, line) => sum.plus(line.totalPrice), zero)
+  .toDecimalPlaces(2);
+
+async function resolvePurchaseLines(tx, items) {
+  const productIds = [...new Set(items.map((item) => item.productId).filter(Boolean))];
+  const existingProducts = productIds.length
+    ? await tx.product.findMany({
+      where: { id: { in: productIds }, status: "ACTIVE" },
+      select: { id: true, name: true, unit: true, unitPrice: true, sellingPrice: true },
+    })
+    : [];
+  const productsById = new Map(existingProducts.map((product) => [product.id, product]));
+  if (existingProducts.length !== productIds.length) {
+    throw new ApiError(404, "PRODUCT_NOT_FOUND", "One or more active products were not found.");
   }
-  const purchasedAt = data.purchasedAt ? new Date(data.purchasedAt) : data.date ? dateOnly(data.date) : new Date();
-  return prisma.$transaction(async (tx) => {
-    const products = await tx.product.findMany({
-      where: { id: { in: [...quantities.keys()] }, status: "ACTIVE" },
-      select: { id: true, name: true, unitPrice: true, stockQuantity: true, updatedAt: true },
-    });
-    const lines = calculatePurchaseLines(
-      [...quantities].map(([productId, quantity]) => ({ productId, quantity })),
-      products
-    );
-    const totalAmount = lines.reduce((sum, line) => sum.plus(line.totalPrice), zero).toDecimalPlaces(2);
-    if (!totalAmount.gt(0)) throw new ApiError(400, "INVALID_PURCHASE_TOTAL", "Purchase total must be greater than zero.");
-    const purchase = await tx.purchase.create({
-      data: {
-        purchasedAt, totalAmount,
-        items: { create: lines.map(({ productId, productName, quantity, unitPrice, totalPrice }) => ({
-          productId, productName, quantity, unitPrice, totalPrice,
-        })) },
-      },
-      include: { items: true },
-    });
-    for (const line of lines) {
-      const updated = await tx.product.updateMany({
-        where: { id: line.productId, status: "ACTIVE" },
-        data: { stockQuantity: { increment: line.quantity } },
+
+  const lines = [];
+  for (const item of items) {
+    const name = item.productName?.trim();
+    let product = item.productId ? productsById.get(item.productId) : null;
+    if (!product && name) {
+      product = await tx.product.findFirst({
+        where: { name: { equals: name, mode: "insensitive" }, status: "ACTIVE" },
+        select: { id: true, name: true, unit: true, unitPrice: true, sellingPrice: true },
       });
-      if (updated.count !== 1) throw new ApiError(409, "PRODUCT_CHANGED", "Product stock changed during purchase. Retry the request.");
+      if (!product) {
+        product = await tx.product.create({
+          data: {
+            name,
+            unit: "Pcs",
+            unitPrice: decimal(item.unitPrice || "0"),
+            sellingPrice: decimal(item.sellingPrice || "0"),
+          },
+          select: { id: true, name: true, unit: true, unitPrice: true, sellingPrice: true },
+        });
+      }
+    }
+    if (!product) throw new ApiError(404, "PRODUCT_NOT_FOUND", "One or more products were not found.");
+    const unitPrice = decimal(item.unitPrice ?? product.unitPrice.toString());
+    const sellingPrice = decimal(item.sellingPrice ?? product.sellingPrice.toString());
+    const quantity = decimal(item.quantity);
+    lines.push({
+      productId: product.id,
+      productName: product.name,
+      quantity,
+      unitPrice,
+      sellingPrice,
+      totalPrice: quantity.mul(unitPrice).toDecimalPlaces(2),
+    });
+  }
+  return lines;
+}
+
+async function applyPurchaseStock(tx, purchaseId, previousItems, nextLines, reason) {
+  const previous = new Map();
+  const next = new Map();
+  for (const item of previousItems) {
+    if (item.productId) previous.set(item.productId, (previous.get(item.productId) || zero).plus(item.quantity));
+  }
+  for (const line of nextLines) {
+    next.set(line.productId, (next.get(line.productId) || zero).plus(line.quantity));
+  }
+  const ids = new Set([...previous.keys(), ...next.keys()]);
+  const lineByProduct = new Map();
+  for (const line of nextLines) lineByProduct.set(line.productId, line);
+
+  for (const productId of ids) {
+    const delta = (next.get(productId) || zero).minus(previous.get(productId) || zero);
+    const line = lineByProduct.get(productId);
+    const updated = await tx.product.updateMany({
+      where: {
+        id: productId,
+        ...(delta.lt(0) ? { stockQuantity: { gte: delta.abs() } } : {}),
+      },
+      data: {
+        ...(delta.gt(0) ? { stockQuantity: { increment: delta } } : {}),
+        ...(delta.lt(0) ? { stockQuantity: { decrement: delta.abs() } } : {}),
+        ...(line ? { unitPrice: line.unitPrice, sellingPrice: line.sellingPrice } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    if (updated.count !== 1) {
+      throw new ApiError(409, "PURCHASE_STOCK_CONFLICT", "The stock changed or is no longer sufficient to update this purchase.");
+    }
+    if (!delta.isZero()) {
       await tx.inventoryMovement.create({
-        data: { productId: line.productId, purchaseId: purchase.id, quantity: line.quantity, reason: "PURCHASE" },
+        data: { productId, purchaseId, quantity: delta, reason },
       });
     }
+  }
+}
+
+function purchaseDate(data) {
+  return data.purchasedAt ? new Date(data.purchasedAt) : data.date ? dateOnly(data.date) : new Date();
+}
+
+function assertValidPurchaseTotal(totalAmount) {
+  if (!totalAmount.gt(0)) {
+    throw new ApiError(400, "INVALID_PURCHASE_TOTAL", "Purchase total must be greater than zero.");
+  }
+}
+
+function assertValidPurchasePayment(paidAmount, totalAmount) {
+  if (paidAmount.gt(totalAmount)) {
+    throw new ApiError(400, "OVERPAYMENT", "Paid amount cannot exceed the purchase total.");
+  }
+}
+
+async function writePurchaseAudit(tx, user, action, purchase, itemCount) {
+  await tx.auditLog.create({
+    data: {
+      actorId: user.id, actorEmail: user.email, action,
+      resourceType: "PURCHASE", resourceId: purchase.id,
+      metadata: { totalAmount: purchase.totalAmount.toString(), itemCount },
+    },
+  });
+}
+
+export async function createPurchase(user, data) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  return prisma.$transaction(async (tx) => {
+    const lines = await resolvePurchaseLines(tx, data.items);
+    const totalAmount = purchaseAmount(lines);
+    assertValidPurchaseTotal(totalAmount);
+    const paidAmount = decimal(data.paidAmount);
+    assertValidPurchasePayment(paidAmount, totalAmount);
+    const purchase = await tx.purchase.create({
+      data: {
+        supplierName: data.supplierName,
+        purchasedAt: purchaseDate(data),
+        totalAmount,
+        paidAmount,
+        items: { create: lines },
+      },
+      include: purchaseInclude,
+    });
+    await applyPurchaseStock(tx, purchase.id, [], lines, "PURCHASE");
+    await writePurchaseAudit(tx, user, "PURCHASE_CREATED", purchase, lines.length);
+    return serializePurchase(purchase);
+  });
+}
+
+export async function updatePurchase(user, id, data) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.purchase.findUnique({ where: { id }, include: purchaseInclude });
+    if (!existing) throw new ApiError(404, "PURCHASE_NOT_FOUND", "Purchase transaction not found.");
+    const lines = await resolvePurchaseLines(tx, data.items);
+    const totalAmount = purchaseAmount(lines);
+    assertValidPurchaseTotal(totalAmount);
+    const paidAmount = decimal(data.paidAmount);
+    assertValidPurchasePayment(paidAmount, totalAmount);
+    await applyPurchaseStock(tx, id, existing.items, lines, "PURCHASE_EDIT");
+    await tx.purchaseItem.deleteMany({ where: { purchaseId: id } });
+    const purchase = await tx.purchase.update({
+      where: { id },
+      data: {
+        supplierName: data.supplierName,
+        purchasedAt: purchaseDate(data),
+        totalAmount,
+        paidAmount,
+        items: { create: lines },
+      },
+      include: purchaseInclude,
+    });
+    await writePurchaseAudit(tx, user, "PURCHASE_UPDATED", purchase, lines.length);
+    return serializePurchase(purchase);
+  });
+}
+
+async function removePurchaseRecords(tx, user, purchases, action) {
+  for (const purchase of purchases) {
+    await applyPurchaseStock(tx, purchase.id, purchase.items, [], "PURCHASE_VOID");
+  }
+  const ids = purchases.map((purchase) => purchase.id);
+  if (ids.length) {
+    await tx.purchase.deleteMany({ where: { id: { in: ids } } });
     await tx.auditLog.create({
       data: {
-        actorId: user.id, actorEmail: user.email, action: "PURCHASE_CREATED",
-        resourceType: "PURCHASE", resourceId: purchase.id,
-        metadata: { totalAmount: totalAmount.toString(), itemCount: lines.length },
+        actorId: user.id, actorEmail: user.email, action,
+        resourceType: "PURCHASE", resourceId: ids.length === 1 ? ids[0] : null,
+        metadata: { transactionCount: ids.length },
       },
     });
-    return serializePurchase(purchase);
+  }
+  return { deletedCount: ids.length };
+}
+
+export async function deletePurchase(user, id) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  return prisma.$transaction(async (tx) => {
+    const purchase = await tx.purchase.findUnique({ where: { id }, include: purchaseInclude });
+    if (!purchase) throw new ApiError(404, "PURCHASE_NOT_FOUND", "Purchase transaction not found.");
+    await removePurchaseRecords(tx, user, [purchase], "PURCHASE_DELETED");
+    return { id };
+  });
+}
+
+export async function clearPurchases(user) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  return prisma.$transaction(async (tx) => {
+    const purchases = await tx.purchase.findMany({ include: purchaseInclude });
+    return removePurchaseRecords(tx, user, purchases, "PURCHASES_CLEARED");
+  });
+}
+
+export async function renamePurchaseSupplier(user, currentName, newName) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  const result = await prisma.purchase.updateMany({
+    where: { supplierName: currentName },
+    data: { supplierName: newName },
+  });
+  if (!result.count) throw new ApiError(404, "PURCHASE_SUPPLIER_NOT_FOUND", "Purchase supplier not found.");
+  return { updatedCount: result.count };
+}
+
+export async function deletePurchaseSupplier(user, supplierName) {
+  requirePermission(user, "inventory_action_stock", "inventory_action_products");
+  return prisma.$transaction(async (tx) => {
+    const purchases = await tx.purchase.findMany({ where: { supplierName }, include: purchaseInclude });
+    return removePurchaseRecords(tx, user, purchases, "PURCHASE_SUPPLIER_DELETED");
   });
 }

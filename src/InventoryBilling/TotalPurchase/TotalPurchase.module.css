@@ -43,6 +43,97 @@
   font-size: 14px;
 }
 
+.purchaseHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.clearButton,
+.secondaryButton {
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.clearButton {
+  color: #fff;
+  background: #dc2626;
+}
+
+.clearButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.secondaryButton {
+  color: #1e3a8a;
+  background: #dbeafe;
+}
+
+.supplierBanner {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 20px;
+  padding: 22px 26px;
+  border-radius: 14px;
+  background: #0f172a;
+  color: #fff;
+}
+
+.supplierBanner span {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+}
+
+.supplierBanner strong {
+  font-size: 22px;
+  letter-spacing: 0.7px;
+}
+
+.errorBanner {
+  margin: 0 0 16px;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.companyLink {
+  padding: 0;
+  border: 0;
+  color: #1d4ed8;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+
+.itemTable {
+  width: 100%;
+  min-width: 430px;
+  border-collapse: collapse;
+}
+
+.itemTable th,
+.itemTable td {
+  padding: 7px 8px;
+  border: 1px solid var(--border-color);
+  font-size: 12px;
+  text-align: left;
+}
+
+.itemTable th {
+  background: #f8fafc;
+  color: #334155;
+}
+
 /* Summary Card */
 .summaryCards {
   display: grid;
@@ -327,4 +418,31 @@
   text-align: center;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+.errorState button {
+  margin-left: 12px;
+  border: 0;
+  color: var(--primary);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .purchaseContainer {
+    padding: 18px 12px;
+  }
+
+  .purchaseHeader {
+    flex-direction: column;
+  }
+
+  .supplierBanner {
+    padding: 18px;
+  }
+
+  .supplierBanner strong {
+    font-size: 18px;
+  }
 }

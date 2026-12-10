@@ -111,6 +111,7 @@ export const Main = () => {
           <Route index element={<Navigate to="Stocks" replace />} />
           <Route path="Purchase" element={<Purchase />} />
           <Route path="TotalPurchase" element={<TotalPurchase />} />
+          <Route path="TotalPurchase/supplier/:supplierName" element={<TotalPurchase />} />
           <Route path="Sales" element={<Sales />} />
           <Route path="Stocks" element={<Stocks />} />
         </Route>

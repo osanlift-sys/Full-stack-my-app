@@ -22,23 +22,34 @@ import {
   salaryUpdateSchema,
 } from "../src/validators/domainValidators.js";
 
-test("purchase input only accepts product and quantity; prices and totals are server-owned", () => {
+test("purchase input accepts supplier and item prices but rejects client-calculated totals", () => {
   const valid = purchaseCreateSchema.safeParse({
     date: "2026-11-18",
-    items: [{ productId: "product-1", quantity: "1.250" }],
+    supplierName: "Lift Parts Ltd",
+    paidAmount: "3.50",
+    items: [{
+      productName: "Lift belt",
+      quantity: "1.250",
+      unitPrice: "5.00",
+      sellingPrice: "7.00",
+    }],
   });
   assert.equal(valid.success, true);
+  assert.equal(valid.data.supplierName, "Lift Parts Ltd");
+  assert.equal(valid.data.paidAmount, "3.50");
 
   for (const extra of [
-    { unitPrice: "5.00" },
     { totalPrice: "5.00" },
     { totalAmount: "5.00" },
   ]) {
     const result = purchaseCreateSchema.safeParse({
-      items: [{ productId: "product-1", quantity: "1", ...extra }],
+      items: [{ productName: "Lift belt", quantity: "1", ...extra }],
     });
     assert.equal(result.success, false);
   }
+  assert.equal(purchaseCreateSchema.safeParse({
+    items: [{ productName: "Lift belt", quantity: "1", unitPrice: "-5" }],
+  }).success, false);
   assert.equal(purchaseCreateSchema.safeParse({
     date: "2026-11-18",
     purchasedAt: "2026-11-18T00:00:00.000Z",

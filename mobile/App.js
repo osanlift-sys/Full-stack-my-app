@@ -15,6 +15,7 @@ import AdminPanelScreen from "./src/screens/AdminPanelScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
+import PurchaseScreen from "./src/screens/PurchaseScreen";
 import ProductsScreen from "./src/screens/ProductsScreen";
 import { colors } from "./src/theme";
 
@@ -27,6 +28,12 @@ function AppContent() {
     : user?.role === "ADMIN" ? "home" : "profile";
   const canViewInventory = user?.role !== "EMPLOYEE" ||
     user.permissions?.inventory_tab_products === true;
+  const canViewPurchases = user?.role === "ADMIN" ||
+    (user?.role === "EMPLOYEE" && [
+      "inventory_tab_products",
+      "inventory_action_products",
+      "inventory_action_stock",
+    ].some((permission) => user.permissions?.[permission] === true));
   const navigate = (nextScreen) => setNavigation({ userId: user?.id, screen: nextScreen });
 
   async function handleSignOut() {
@@ -72,6 +79,16 @@ function AppContent() {
               <Text style={[styles.navText, screen === "products" && styles.navTextSelected]}>Inventory</Text>
             </Pressable>
           ) : null}
+          {canViewPurchases ? (
+            <>
+              <Pressable onPress={() => navigate("purchase")} style={[styles.navItem, screen === "purchase" && styles.navSelected]}>
+                <Text style={[styles.navText, screen === "purchase" && styles.navTextSelected]}>Purchase</Text>
+              </Pressable>
+              <Pressable onPress={() => navigate("total-purchase")} style={[styles.navItem, screen === "total-purchase" && styles.navSelected]}>
+                <Text style={[styles.navText, screen === "total-purchase" && styles.navTextSelected]}>Total Purchase</Text>
+              </Pressable>
+            </>
+          ) : null}
           <Pressable onPress={() => navigate("profile")} style={[styles.navItem, screen === "profile" && styles.navSelected]}>
             <Text style={[styles.navText, screen === "profile" && styles.navTextSelected]}>
               {user.role === "CLIENT" ? "Client profile" : "My profile"}
@@ -89,6 +106,10 @@ function AppContent() {
           ? <HomeScreen onNavigate={navigate} user={user} />
           : screen === "products"
             ? <ProductsScreen user={user} />
+            : screen === "purchase"
+              ? <PurchaseScreen initialView="entry" />
+              : screen === "total-purchase"
+                ? <PurchaseScreen initialView="summary" />
             : screen === "admin"
               ? <AdminPanelScreen user={user} />
               : <ProfileScreen user={user} />}

@@ -1,427 +1,339 @@
-import { useEffect, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { deletePurchaseItem, fetchTotalPurchase, updatePurchaseItem } from '../../Fetures/Inventory/TotalPurchaseSlice';
-import styles from './TotalPurchase.module.css';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  clearAllPurchaseData,
+  deletePurchaseSupplier,
+  deletePurchaseTransaction,
+  fetchTotalPurchase,
+  renamePurchaseSupplier,
+} from "../../Fetures/Inventory/TotalPurchaseSlice";
+import styles from "./TotalPurchase.module.css";
+
+const months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const money = (value) => `BDT ${Number(value || 0).toLocaleString("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})}`;
+const getDate = (purchase) => {
+  const raw = purchase.purchasedAt || purchase.date || purchase.createdAt;
+  return raw ? new Date(`${String(raw).slice(0, 10)}T00:00:00`) : null;
+};
+const dateLabel = (purchase) => {
+  const date = getDate(purchase);
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString("en-US") : "N/A";
+};
+const dateKey = (date) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0"),
+].join("-");
+const toIsoDate = (value) => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return null;
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return `${match[3]}-${match[1]}-${match[2]}`;
+};
 
 function TotalPurchase() {
   const dispatch = useDispatch();
-  const purchaseState = useSelector((state) => state.totalPurchase);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { supplierName: activeSupplier } = useParams();
+  const { items: purchases, loading, error } = useSelector((state) => state.totalPurchase);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [selectedDay, setSelectedDay] = useState("");
+  const [working, setWorking] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rawItems = purchaseState?.items || [];
-  const loading = purchaseState?.loading;
-  const error = purchaseState?.error;
-
-  // Local Editable Items State
-  const [items, setItems] = useState([]);
-  const [editingId, setEditingId] = useState(null);
-  const [editFormData, setEditFormData] = useState({});
-  const [deletingId, setDeletingId] = useState(null);
-
-  // Filter States
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDate, setSelectedDate] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedDay, setSelectedDay] = useState('');
-
-  useEffect(() => {
-    dispatch(fetchTotalPurchase());
+  const refresh = useCallback((silent = false) => {
+    dispatch(fetchTotalPurchase({ silent }));
   }, [dispatch]);
 
   useEffect(() => {
+    refresh();
     const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible' && !editingId && !deletingId) {
-        dispatch(fetchTotalPurchase({ silent: true }));
-      }
+      if (document.visibilityState === "visible") refresh(true);
     };
-    const interval = window.setInterval(refreshIfVisible, 30000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const timer = window.setInterval(refreshIfVisible, 30000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
     };
-  }, [dispatch, editingId, deletingId]);
+  }, [refresh]);
 
-  // Redux store data syncs with local state
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setItems(rawItems);
-  }, [rawItems]);
-
-  // তারিখ ফরম্যাট হেলপার ফাংশন
-  const getItemDateObject = (itemDate) => {
-    if (!itemDate) return null;
-    if (itemDate?.seconds) {
-      return new Date(itemDate.seconds * 1000);
-    }
-    return new Date(itemDate);
-  };
-
-  // ডাটা ফিল্টারিং লজিক
-  const filteredItems = items.filter((item) => {
-    const itemName = (item.ItemsName || item.itemName || item.name || '').toLowerCase();
-    const matchesName = itemName.includes(searchTerm.toLowerCase());
-
-    const itemDateObj = getItemDateObject(item.date || item.createdAt);
-
-    let matchesDate = true;
-    let matchesMonth = true;
-    let matchesDay = true;
-
-    if (itemDateObj && !isNaN(itemDateObj)) {
-      const formattedItemDate = itemDateObj.toISOString().split('T')[0];
-      if (selectedDate) matchesDate = formattedItemDate === selectedDate;
-      if (selectedMonth) matchesMonth = (itemDateObj.getMonth() + 1).toString() === selectedMonth;
-      if (selectedDay) {
-        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        matchesDay = dayNames[itemDateObj.getDay()] === selectedDay;
-      }
-    } else if (selectedDate || selectedMonth || selectedDay) {
-      return false;
-    }
-
-    return matchesName && matchesDate && matchesMonth && matchesDay;
-  });
-
-  // Total Amounts Calculation
-  const totalPurchaseAmount = filteredItems.reduce(
-    (total, item) => total + (Number(item?.UnitPrice || item?.price) || 0) * (Number(item?.QTY || item?.quantity) || 0),
-    0
-  );
-
-  const totalSellingAmount = filteredItems.reduce(
-    (total, item) => total + (Number(item?.SalingPrice || item?.sellingPrice || item?.SellingPrice) || 0) * (Number(item?.QTY || item?.quantity) || 0),
-    0
-  );
-
-  // Edit Handlers
-  const handleEditClick = (item, index) => {
-    const id = item.id || index;
-    setEditingId(id);
-    setEditFormData({
-      itemName: item.ItemsName || item.itemName || item.name || '',
-      quantity: item.QTY || item.quantity || 0,
-      unitPrice: item.UnitPrice || item.price || 0,
-      sellingPrice: item.SalingPrice || item.sellingPrice || item.SellingPrice || 0,
-    });
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleSave = (id, index) => {
-    const updatedFields = {
-      ItemsName: editFormData.itemName,
-      itemName: editFormData.itemName,
-      QTY: Number(editFormData.quantity),
-      quantity: Number(editFormData.quantity),
-      UnitPrice: Number(editFormData.unitPrice),
-      price: Number(editFormData.unitPrice),
-      SalingPrice: Number(editFormData.sellingPrice),
-      sellingPrice: Number(editFormData.sellingPrice),
-      SellingPrice: Number(editFormData.sellingPrice),
-    };
-
-    // Persist the updated purchase through Redux.
-    if (id && typeof id === 'string') {
-      dispatch(updatePurchaseItem({ id, updatedFields }));
-    }
-
-    // Local State Update
-    setItems((prevItems) =>
-      prevItems.map((item, idx) => {
-        if ((item.id && item.id === id) || idx === index) {
-          return {
-            ...item,
-            ...updatedFields,
-          };
-        }
-        return item;
-      })
+  const filteredPurchases = useMemo(() => purchases.filter((purchase) => {
+    const nameMatches = !searchTerm.trim() || purchase.items.some((item) =>
+      item.productName.toLowerCase().includes(searchTerm.trim().toLowerCase())
     );
+    const date = getDate(purchase);
+    const filterDate = selectedDate ? toIsoDate(selectedDate) : "";
+    if (!date) return nameMatches && !selectedDate && !selectedMonth && !selectedDay;
+    return nameMatches &&
+      (!selectedDate || (filterDate && dateKey(date) === filterDate)) &&
+      (!selectedMonth || String(date.getMonth() + 1) === selectedMonth) &&
+      (!selectedDay || String(date.getDate()) === selectedDay);
+  }), [purchases, searchTerm, selectedDate, selectedMonth, selectedDay]);
 
-    setEditingId(null);
-  };
-
-  const handleCancel = () => {
-    setEditingId(null);
-  };
-
-  const handleDelete = (item) => {
-    if (!item.id) {
-      alert('This purchase record cannot be deleted because it has no record ID.');
-      return;
+  const suppliers = useMemo(() => {
+    const grouped = new Map();
+    for (const purchase of filteredPurchases) {
+      const name = purchase.supplierName || "Unspecified supplier";
+      const group = grouped.get(name) || { name, transactions: [], total: 0 };
+      group.transactions.push(purchase);
+      group.total += Number(purchase.totalAmount) || 0;
+      grouped.set(name, group);
     }
+    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [filteredPurchases]);
 
-    const itemName = item.ItemsName || item.itemName || item.name || 'this purchase record';
-    if (!window.confirm(`Are you sure you want to delete "${itemName}"?`)) return;
+  const selectedTransactions = useMemo(() =>
+    filteredPurchases.filter((purchase) => (purchase.supplierName || "Unspecified supplier") === activeSupplier),
+  [filteredPurchases, activeSupplier]);
+  const companyTotal = selectedTransactions.reduce((sum, purchase) => sum + (Number(purchase.totalAmount) || 0), 0);
+  const companyPaid = selectedTransactions.reduce((sum, purchase) => sum + (Number(purchase.paidAmount) || 0), 0);
+  const companyDue = Math.max(0, Number((companyTotal - companyPaid).toFixed(2)));
+  const grandTotal = suppliers.reduce((sum, supplier) => sum + supplier.total, 0);
 
-    setDeletingId(item.id);
-    dispatch(deletePurchaseItem(item.id))
-      .unwrap()
-      .then(() => {
-        if (editingId === item.id) setEditingId(null);
-      })
-      .catch((deleteError) => {
-        alert(`Failed to delete purchase record: ${deleteError}`);
-      })
-      .finally(() => {
-        setDeletingId(null);
-      });
-  };
+  function resetFilters() {
+    setSearchTerm("");
+    setSelectedDate("");
+    setSelectedMonth("");
+    setSelectedDay("");
+  }
 
-  if (loading && !rawItems.length) return <div className={styles.loadingState}>⏳ Loading Purchase Inventory...</div>;
-  if (error && !rawItems.length) return <div className={styles.errorState}>⚠️ Error: {error}</div>;
+  async function runAction(key, action) {
+    setWorking(key);
+    setActionError("");
+    try {
+      await dispatch(action()).unwrap();
+      await refresh(true);
+      return true;
+    } catch (requestError) {
+      setActionError(String(requestError || "The purchase request could not be completed."));
+      return false;
+    } finally {
+      setWorking("");
+    }
+  }
+
+  function clearPurchases() {
+    if (!window.confirm("Clear all purchase transactions? Stock will be adjusted where possible.")) return;
+    runAction("all", () => clearAllPurchaseData());
+  }
+
+  function editSupplier(name) {
+    const newName = window.prompt("Update supplier / company name:", name)?.trim();
+    if (!newName || newName === name) return;
+    runAction(name, () => renamePurchaseSupplier({ currentName: name, newName }));
+  }
+
+  function removeSupplier(name) {
+    if (!window.confirm(`Delete all purchase transactions for ${name}?`)) return;
+    runAction(name, () => deletePurchaseSupplier(name)).then((deleted) => {
+      if (deleted && activeSupplier === name) navigate("/InventoryBilling/TotalPurchase");
+    });
+  }
+
+  function removeTransaction(purchase) {
+    if (!window.confirm(`Delete this purchase transaction from ${purchase.supplierName}? Stock will be reduced.`)) return;
+    runAction(purchase.id, () => deletePurchaseTransaction(purchase.id));
+  }
+
+  function editTransaction(purchase) {
+    navigate(`/InventoryBilling/Purchase?edit=${encodeURIComponent(purchase.id)}&returnTo=${encodeURIComponent(location.pathname)}`);
+  }
+
+  if (loading && purchases.length === 0) {
+    return <div className={styles.loadingState}>Loading purchase transactions…</div>;
+  }
+  if (error && purchases.length === 0) {
+    return <div className={styles.errorState}>Unable to load purchases: {error}<button onClick={() => refresh()}>Retry</button></div>;
+  }
 
   return (
     <div className={styles.purchaseContainer}>
       <div className={styles.purchaseHeader}>
-        <h2>🛍️ Total Purchase Inventory</h2>
-        <p>Track purchased inventory items, filter by date/month, and monitor expenditure & sales projection</p>
-      </div>
-      {error ? <p role="alert" style={{ color: "#b91c1c" }}>Inventory refresh failed: {error}</p> : null}
-
-      {/* KPI Cards */}
-      <div className={styles.summaryCards}>
-        <div className={styles.card}>
-          <h4>Total Purchase Cost</h4>
-          <h3>BDT {totalPurchaseAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</h3>
+        <div>
+          <h2>{activeSupplier ? "Purchase Supplier Details" : "Total Purchase"}</h2>
+          <p>{activeSupplier ? "Transaction history for this supplier" : "Purchase totals grouped by supplier company"}</p>
         </div>
-        <div className={styles.card}>
-          <h4>Total Selling Value</h4>
-          <h3>BDT {totalSellingAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</h3>
-        </div>
+        {activeSupplier ? (
+          <button className={styles.secondaryButton} onClick={() => navigate("/InventoryBilling/TotalPurchase")}>
+            Back to Summary
+          </button>
+        ) : (
+          <button className={styles.clearButton} disabled={!purchases.length || working === "all"} onClick={clearPurchases}>
+            {working === "all" ? "Clearing…" : "Clear All Purchase Data"}
+          </button>
+        )}
       </div>
+      {error ? <p role="alert" className={styles.errorBanner}>Purchase refresh failed: {error}</p> : null}
+      {actionError ? <p role="alert" className={styles.errorBanner}>{actionError}</p> : null}
 
-      {/* Filter Bar Section */}
+      {activeSupplier ? (
+        <>
+          <div className={styles.supplierBanner}>
+            <span>PURCHASE SUPPLIER DETAILS</span>
+            <strong>{activeSupplier.toUpperCase()}</strong>
+          </div>
+          <div className={styles.summaryCards}>
+            <div className={styles.card}>
+              <h4>Purchase Transactions</h4>
+              <h3>{selectedTransactions.length}</h3>
+            </div>
+            <div className={styles.card}>
+              <h4>Total Purchase</h4>
+              <h3>{money(companyTotal)}</h3>
+            </div>
+          </div>
+        </>
+      ) : null}
+
       <div className={styles.filterCard}>
         <div className={styles.filterGrid}>
           <div className={styles.filterItem}>
-            <label>🔍 Search Item:</label>
-            <input
-              type="text"
-              placeholder="Item name..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+            <label htmlFor="purchase-search">Search Item</label>
+            <input id="purchase-search" type="text" placeholder="Item name..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
           </div>
-
           <div className={styles.filterItem}>
-            <label>📅 Specific Date:</label>
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-            />
+            <label htmlFor="purchase-date-filter">Specific Date</label>
+            <input id="purchase-date-filter" type="text" placeholder="mm/dd/yyyy" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
           </div>
-
           <div className={styles.filterItem}>
-            <label>🗓️ Month:</label>
-            <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
+            <label htmlFor="purchase-month-filter">Month</label>
+            <select id="purchase-month-filter" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)}>
               <option value="">All Months</option>
-              <option value="1">January</option>
-              <option value="2">February</option>
-              <option value="3">March</option>
-              <option value="4">April</option>
-              <option value="5">May</option>
-              <option value="6">June</option>
-              <option value="7">July</option>
-              <option value="8">August</option>
-              <option value="9">September</option>
-              <option value="10">October</option>
-              <option value="11">November</option>
-              <option value="12">December</option>
+              {months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
             </select>
           </div>
-
           <div className={styles.filterItem}>
-            <label>📆 Day:</label>
-            <select value={selectedDay} onChange={(e) => setSelectedDay(e.target.value)}>
+            <label htmlFor="purchase-day-filter">Day</label>
+            <select id="purchase-day-filter" value={selectedDay} onChange={(event) => setSelectedDay(event.target.value)}>
               <option value="">All Days</option>
-              <option value="Sunday">Sunday</option>
-              <option value="Monday">Monday</option>
-              <option value="Tuesday">Tuesday</option>
-              <option value="Wednesday">Wednesday</option>
-              <option value="Thursday">Thursday</option>
-              <option value="Friday">Friday</option>
-              <option value="Saturday">Saturday</option>
+              {Array.from({ length: 31 }, (_, index) => index + 1)
+                .map((day) => <option key={day} value={day}>{day}</option>)}
             </select>
           </div>
-
           <div className={`${styles.filterItem} ${styles.btnBox}`}>
-            <button
-              className={styles.resetBtn}
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedDate('');
-                setSelectedMonth('');
-                setSelectedDay('');
-              }}
-            >
-              Reset Filters
-            </button>
+            <button className={styles.resetBtn} onClick={resetFilters}>Reset Filters</button>
           </div>
         </div>
       </div>
 
-      {/* Modern Data Table */}
-      <div className={styles.tableWrapper}>
-        <table className={styles.purchaseTable}>
-          <thead>
-            <tr>
-              <th className={styles.textCenter} style={{ width: '110px' }}>Date</th>
-              <th>Item Description</th>
-              <th className={styles.textCenter} style={{ width: '90px' }}>QTY</th>
-              <th className={styles.textRight}>Purchase Price</th>
-              <th className={styles.textRight}>Selling Price</th>
-              <th className={styles.textRight}>Total Purchase</th>
-              <th className={styles.textCenter} style={{ width: '130px' }}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredItems.length > 0 ? (
-              filteredItems.map((item, index) => {
-                const currentId = item.id || index;
-                const isEditing = editingId === currentId;
-                const dateObj = getItemDateObject(item.date || item.createdAt);
-                const formattedDate = dateObj && !isNaN(dateObj) ? dateObj.toLocaleDateString() : 'N/A';
-
-                const unitPrice = Number(item.UnitPrice || item.price) || 0;
-                const sellingPrice = Number(item.SalingPrice || item.sellingPrice || item.SellingPrice) || 0;
-                const qty = Number(item.QTY || item.quantity) || 0;
-
-                return (
-                  <tr key={currentId}>
-                    <td className={`${styles.textCenter} ${styles.bold}`}>{formattedDate}</td>
-                    
-                    {/* Item Description */}
-                    <td>
-                      {isEditing ? (
-                        <input
-                          type="text"
-                          name="itemName"
-                          value={editFormData.itemName}
-                          onChange={handleInputChange}
-                          className={styles.editInput}
-                        />
-                      ) : (
-                        item.ItemsName || item.itemName || item.name || 'Unnamed Item'
-                      )}
-                    </td>
-
-                    {/* Quantity */}
-                    <td className={styles.textCenter}>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          name="quantity"
-                          value={editFormData.quantity}
-                          onChange={handleInputChange}
-                          className={`${styles.editInput} ${styles.textCenter}`}
-                        />
-                      ) : (
-                        qty
-                      )}
-                    </td>
-
-                    {/* Unit Purchase Price */}
-                    <td className={styles.textRight}>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          name="unitPrice"
-                          value={editFormData.unitPrice}
-                          onChange={handleInputChange}
-                          className={`${styles.editInput} ${styles.textRight}`}
-                        />
-                      ) : (
-                        `BDT ${unitPrice.toFixed(2)}`
-                      )}
-                    </td>
-
-                    {/* Selling Price */}
-                    <td className={`${styles.textRight} ${styles.bold}`}>
-                      {isEditing ? (
-                        <input
-                          type="number"
-                          name="sellingPrice"
-                          value={editFormData.sellingPrice}
-                          onChange={handleInputChange}
-                          className={`${styles.editInput} ${styles.textRight}`}
-                        />
-                      ) : (
-                        `BDT ${sellingPrice.toFixed(2)}`
-                      )}
-                    </td>
-
-                    {/* Total Purchase Cost */}
-                    <td className={`${styles.textRight} ${styles.bold}`}>
-                      BDT {(unitPrice * qty).toFixed(2)}
-                    </td>
-
-                    {/* Actions */}
-                    <td className={styles.textCenter}>
-                      {isEditing ? (
-                        <div className={styles.actionBtnGroup}>
-                          <button
-                            onClick={() => handleSave(item.id, index)}
-                            className={styles.saveBtn}
-                          >
-                            Save
-                          </button>
-                          <button onClick={handleCancel} className={styles.cancelBtn}>
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <div className={styles.actionBtnGroup}>
-                          <button
-                            onClick={() => handleEditClick(item, index)}
-                            className={styles.editBtn}
-                          >
-                            ✏️ Edit
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item)}
-                            className={styles.deleteBtn}
-                            disabled={!item.id || deletingId === item.id}
-                          >
-                            {deletingId === item.id ? 'Deleting...' : '🗑️ Delete'}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
+      {activeSupplier ? (
+        <div className={styles.tableWrapper}>
+          <table className={styles.purchaseTable}>
+            <thead>
               <tr>
-                <td colSpan="7" className={styles.noData}>
-                  No purchase records matched your filters.
-                </td>
+                <th>Date</th>
+                <th>Purchased Items</th>
+                <th className={styles.textRight}>Total</th>
+                <th className={styles.textRight}>Paid</th>
+                <th className={styles.textRight}>Due</th>
+                <th>Actions</th>
               </tr>
-            )}
-          </tbody>
-          {filteredItems.length > 0 && (
+            </thead>
+            <tbody>
+              {selectedTransactions.length ? selectedTransactions.map((purchase) => (
+                <tr key={purchase.id}>
+                  <td className={styles.bold}>{dateLabel(purchase)}</td>
+                  <td>
+                    <table className={styles.itemTable}>
+                      <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
+                      <tbody>
+                        {purchase.items.map((item) => (
+                          <tr key={item.id}>
+                            <td>{item.productName}</td>
+                            <td>{item.quantity}</td>
+                            <td>{money(item.unitPrice)}</td>
+                            <td>{money(item.totalPrice)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </td>
+                  <td className={styles.textRight}>{money(purchase.totalAmount)}</td>
+                  <td className={styles.textRight}>{money(purchase.paidAmount)}</td>
+                  <td className={styles.textRight}>{money(purchase.dueAmount ?? Math.max(0, Number(purchase.totalAmount) - Number(purchase.paidAmount)))}</td>
+                  <td>
+                    <div className={styles.actionBtnGroup}>
+                      <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
+                      <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
+                        {working === purchase.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )) : (
+                <tr><td colSpan="6" className={styles.noData}>No transactions match these filters.</td></tr>
+              )}
+            </tbody>
             <tfoot>
               <tr>
-                <td colSpan="5" className={`${styles.textRight} ${styles.bold}`}>
-                  Grand Total Purchase:
-                </td>
-                <td className={`${styles.textRight} ${styles.bold} ${styles.textPrimary}`}>
-                  BDT {totalPurchaseAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                </td>
-                <td></td>
+                <td colSpan="2" className={`${styles.textRight} ${styles.bold}`}>Company total</td>
+                <td className={`${styles.textRight} ${styles.bold}`}>{money(companyTotal)}</td>
+                <td className={`${styles.textRight} ${styles.bold}`}>{money(companyPaid)}</td>
+                <td className={`${styles.textRight} ${styles.bold}`}>{money(companyDue)}</td>
+                <td />
               </tr>
             </tfoot>
-          )}
-        </table>
-      </div>
+          </table>
+        </div>
+      ) : (
+        <div className={styles.tableWrapper}>
+          <table className={styles.purchaseTable}>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Purchase Transactions</th>
+                <th className={styles.textRight}>Total Purchase</th>
+                <th className={styles.textCenter}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {suppliers.length ? suppliers.map((supplier) => (
+                <tr key={supplier.name}>
+                  <td>
+                    <button className={styles.companyLink} onClick={() => navigate(`/InventoryBilling/TotalPurchase/supplier/${encodeURIComponent(supplier.name)}`)}>
+                      {supplier.name}
+                    </button>
+                  </td>
+                  <td>{supplier.transactions.length}</td>
+                  <td className={`${styles.textRight} ${styles.bold}`}>{money(supplier.total)}</td>
+                  <td>
+                    <div className={styles.actionBtnGroup}>
+                      <button className={styles.editBtn} disabled={working === supplier.name} onClick={() => editSupplier(supplier.name)}>Edit</button>
+                      <button className={styles.deleteBtn} disabled={working === supplier.name} onClick={() => removeSupplier(supplier.name)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              )) : (
+                <tr><td colSpan="4" className={styles.noData}>No purchase transactions match these filters.</td></tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan="2" className={`${styles.textRight} ${styles.bold}`}>Grand Total</td>
+                <td className={`${styles.textRight} ${styles.bold} ${styles.textPrimary}`}>{money(grandTotal)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

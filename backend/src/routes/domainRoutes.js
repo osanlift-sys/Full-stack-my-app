@@ -31,6 +31,9 @@ import {
   projectUpdateSchema,
   purchaseCreateSchema,
   purchaseQuerySchema,
+  purchaseSupplierParamsSchema,
+  purchaseSupplierUpdateSchema,
+  purchaseUpdateSchema,
   salaryUpdateSchema,
   serviceRecordParamsSchema,
   serviceRecordCreateSchema,
@@ -173,6 +176,23 @@ purchases.get("/", validateQuery(purchaseQuerySchema), async (req, res) => {
 });
 purchases.post("/", validateBody(purchaseCreateSchema), async (req, res) => {
   res.status(201).json({ purchase: await domain.createPurchase(req.user, req.validatedBody) });
+});
+purchases.patch("/suppliers", validateBody(purchaseSupplierUpdateSchema), async (req, res) => {
+  res.json({ supplier: await domain.renamePurchaseSupplier(
+    req.user, req.validatedBody.currentName, req.validatedBody.newName
+  ) });
+});
+purchases.delete("/suppliers/:supplierName", validateParams(purchaseSupplierParamsSchema), async (req, res) => {
+  res.json(await domain.deletePurchaseSupplier(req.user, req.validatedParams.supplierName));
+});
+purchases.delete("/", async (req, res) => {
+  res.json(await domain.clearPurchases(req.user));
+});
+purchases.patch("/:id", validateParams(idParamsSchema), validateBody(purchaseUpdateSchema), async (req, res) => {
+  res.json({ purchase: await domain.updatePurchase(req.user, req.validatedParams.id, req.validatedBody) });
+});
+purchases.delete("/:id", validateParams(idParamsSchema), async (req, res) => {
+  res.json({ purchase: await domain.deletePurchase(req.user, req.validatedParams.id) });
 });
 
 export {

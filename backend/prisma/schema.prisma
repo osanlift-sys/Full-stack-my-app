@@ -339,13 +339,15 @@ model ProductImage {
 }
 
 model Purchase {
-  id          String              @id @default(cuid())
-  legacyId    String?             @unique
-  purchasedAt DateTime            @db.Timestamptz(6)
-  totalAmount Decimal             @db.Decimal(18, 2)
-  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
-  items       PurchaseItem[]
-  movements   InventoryMovement[]
+  id           String              @id @default(cuid())
+  legacyId     String?             @unique
+  supplierName String              @default("")
+  purchasedAt  DateTime            @db.Timestamptz(6)
+  totalAmount  Decimal             @db.Decimal(18, 2)
+  paidAmount   Decimal             @default(0) @db.Decimal(18, 2)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(6)
+  items        PurchaseItem[]
+  movements    InventoryMovement[]
 
   @@index([purchasedAt])
 }
@@ -357,6 +359,7 @@ model PurchaseItem {
   productName String
   quantity    Decimal  @db.Decimal(18, 3)
   unitPrice   Decimal  @db.Decimal(18, 2)
+  sellingPrice Decimal @default(0) @db.Decimal(18, 2)
   totalPrice  Decimal  @db.Decimal(18, 2)
   purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
