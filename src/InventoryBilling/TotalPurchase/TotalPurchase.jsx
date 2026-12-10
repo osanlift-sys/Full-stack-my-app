@@ -52,6 +52,9 @@ function SupplierPurchasePdf({
   paidAmount,
   dueAmount,
   reportRef,
+  onEditTransaction,
+  onDeleteTransaction,
+  working,
 }) {
   return (
     <div ref={reportRef} className={styles.supplierPdfDocument}>
@@ -79,6 +82,7 @@ function SupplierPurchasePdf({
             <th>Total</th>
             <th>Paid</th>
             <th>Due</th>
+            <th data-html2canvas-ignore="true">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -114,9 +118,20 @@ function SupplierPurchasePdf({
                 <td>{money(transactionTotal)}</td>
                 <td>{money(transactionPaid)}</td>
                 <td>{money(transactionDue)}</td>
+                <td data-html2canvas-ignore="true">
+                  <div className={`${styles.actionBtnGroup} ${styles.supplierPdfActions}`}>
+                    <button className={styles.editBtn} onClick={() => onEditTransaction(purchase)}>Edit</button>
+                    <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => onDeleteTransaction(purchase)}>
+                      {working === purchase.id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
+                </td>
               </tr>
             );
           })}
+          {!purchases.length ? (
+            <tr><td colSpan="6">No purchase transactions match these filters.</td></tr>
+          ) : null}
         </tbody>
         <tfoot>
           <tr>
@@ -124,6 +139,7 @@ function SupplierPurchasePdf({
             <td>{money(totalAmount)}</td>
             <td>{money(paidAmount)}</td>
             <td>{money(dueAmount)}</td>
+            <td data-html2canvas-ignore="true" />
           </tr>
         </tfoot>
       </table>
@@ -361,21 +377,10 @@ function TotalPurchase() {
                 totalAmount={companyTotal}
                 paidAmount={companyPaid}
                 dueAmount={companyDue}
+                onEditTransaction={editTransaction}
+                onDeleteTransaction={removeTransaction}
+                working={working}
               />
-            </div>
-            <div className={styles.transactionActions} data-html2canvas-ignore="true">
-              <h3 className={styles.sectionHeading}>Manage Transactions</h3>
-              {selectedTransactions.map((purchase) => (
-                <div className={styles.transactionActionRow} key={purchase.id}>
-                  <span>Purchase on {dateLabel(purchase)} · {money(purchase.totalAmount)}</span>
-                  <div className={styles.actionBtnGroup}>
-                    <button className={styles.editBtn} onClick={() => editTransaction(purchase)}>Edit</button>
-                    <button className={styles.deleteBtn} disabled={working === purchase.id} onClick={() => removeTransaction(purchase)}>
-                      {working === purchase.id ? "Deleting…" : "Delete"}
-                    </button>
-                  </div>
-                </div>
-              ))}
             </div>
           </>
         ) : (

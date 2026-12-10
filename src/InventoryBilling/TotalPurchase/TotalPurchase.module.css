@@ -201,7 +201,7 @@
 }
 
 .supplierPdfItemsTable {
-  width: 100%;
+  width: 80%;
   font-size: 8px;
 }
 
@@ -225,6 +225,17 @@
   background: #dbeafe;
   color: #1e3a8a;
   font-weight: 700;
+}
+
+.supplierPdfTable > thead th:last-child,
+.supplierPdfTable > tbody > tr > td:last-child {
+  width: 120px;
+}
+
+.supplierPdfActions {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .errorBanner {
@@ -425,29 +436,6 @@
   display: flex;
   gap: 6px;
   justify-content: center;
-}
-
-.transactionActions {
-  margin: 16px 0 25px;
-  padding: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  background: #fff;
-}
-
-.transactionActionRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-main);
-  font-size: 13px;
-}
-
-.transactionActionRow:last-child {
-  border-bottom: 0;
 }
 
 .editBtn {
