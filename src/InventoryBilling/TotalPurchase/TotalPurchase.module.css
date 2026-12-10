@@ -108,7 +108,7 @@
 
 .supplierPdfDocument {
   box-sizing: border-box;
-  width: 850px;
+  width: 900px;
   padding: 8px;
   background: #fff;
   color: #1e293b;
@@ -174,14 +174,14 @@
 
 .supplierPdfTable {
   width: 100%;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .supplierPdfTable > thead th {
   padding: 8px;
   background: #1e3a8a;
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   text-align: left;
   text-transform: uppercase;
 }
@@ -197,19 +197,19 @@
 }
 
 .supplierPdfTable > tbody > tr > td:nth-child(n + 3):nth-child(-n + 5) {
-  width: 90px;
+  width: 100px;
 }
 
 .supplierPdfItemsTable {
-  width: 80%;
-  font-size: 9px;
+  width: 90%;
+  font-size: 10px;
 }
 
 .supplierPdfItemsTable th {
   padding: 5px;
   background: #dce8f9;
   color: #1e293b;
-  font-size: 9px;
+  font-size: 10px;
   text-align: left;
   text-transform: uppercase;
 }
