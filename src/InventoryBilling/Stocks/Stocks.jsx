@@ -18,21 +18,8 @@ const isNonStockService = (itemName) => {
 
 const isJobUnit = (unit) => String(unit || '').trim().toLowerCase() === 'job';
 
-const getCurrentDateFilters = () => {
-  const today = new Date();
-  return {
-    month: String(today.getMonth() + 1),
-    date: [
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, '0'),
-      String(today.getDate()).padStart(2, '0'),
-    ].join('-'),
-  };
-};
-
 function Stocks() {
   const dispatch = useDispatch();
-  const [initialDateFilters] = useState(getCurrentDateFilters);
 
   // Redux Store selectors
   const salesState = useSelector((state) => state.sales);
@@ -48,8 +35,8 @@ function Stocks() {
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompany, setSelectedCompany] = useState('ALL');
-  const [selectedMonth, setSelectedMonth] = useState(initialDateFilters.month);
-  const [selectedDate, setSelectedDate] = useState(initialDateFilters.date);
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const [selectedDate, setSelectedDate] = useState('');
 
   useEffect(() => {
     dispatch(fetchAllSalesData());
@@ -82,10 +69,13 @@ function Stocks() {
   // Stock & Profit Calculation Engine
   const stockData = useMemo(() => {
     const inventoryMap = {};
+    const purchaseLines = purchaseItems.flatMap((purchase) =>
+      Array.isArray(purchase.items) ? purchase.items : [purchase]
+    );
     const stockNamesById = new Map(
-      purchaseItems.map((purchase) => [
-        purchase.id,
-        purchase.ItemsName || purchase.itemName || purchase.name || 'Unknown Item',
+      purchaseLines.filter((item) => item.productId).map((item) => [
+        item.productId,
+        item.productName || item.ItemsName || item.itemName || item.name || 'Unknown Item',
       ])
     );
     const projectUsageByItem = new Map();
@@ -142,34 +132,39 @@ function Stocks() {
 
     // 1. Process Purchases
     purchaseItems.forEach((purchase) => {
-      const pDate = parseDate(purchase.date || purchase.createdAt);
-      if (selectedDate && pDate && pDate.toISOString().split('T')[0] !== selectedDate) return;
-      if (selectedMonth && pDate && (pDate.getMonth() + 1).toString() !== selectedMonth) return;
+      const pDate = parseDate(purchase.purchasedAt || purchase.date || purchase.createdAt);
+      if (selectedDate && (!pDate || pDate.toISOString().slice(0, 10) !== selectedDate)) return;
+      if (selectedMonth && (!pDate || String(pDate.getMonth() + 1) !== selectedMonth)) return;
 
-      const rawName = purchase.ItemsName || purchase.itemName || purchase.name || 'Unknown Item';
-      const itemName = rawName.trim();
-      if (isNonStockService(itemName) || isJobUnit(purchase.unit || purchase.Unit)) return;
-      const itemKey = itemName.toLowerCase();
+      const lines = Array.isArray(purchase.items) ? purchase.items : [purchase];
+      lines.forEach((line) => {
+        const rawName = line.productName || line.ItemsName || line.itemName || line.name || 'Unknown Item';
+        const itemName = rawName.trim();
+        if (isNonStockService(itemName) || isJobUnit(line.unit || line.Unit)) return;
+        const itemKey = itemName.toLowerCase();
 
-      if (searchTerm && !itemKey.includes(searchTerm.toLowerCase())) return;
+        if (searchTerm && !itemKey.includes(searchTerm.toLowerCase())) return;
 
-      const projectDeductedQty = deductedProjectQtyByStockId.get(purchase.id) || 0;
-      const qty = (Number(purchase.QTY || purchase.quantity) || 0) + projectDeductedQty;
-      const unitPrice = Number(purchase.UnitPrice || purchase.price) || 0;
-      const totalCost = qty * unitPrice;
+        const projectDeductedQty = Array.isArray(purchase.items)
+          ? 0
+          : deductedProjectQtyByStockId.get(purchase.id) || 0;
+        const qty = (Number(line.quantity || line.QTY) || 0) + projectDeductedQty;
+        const unitPrice = Number(line.unitPrice || line.UnitPrice || line.price) || 0;
+        const totalCost = qty * unitPrice;
 
-      if (!inventoryMap[itemKey]) {
-        inventoryMap[itemKey] = {
-          name: itemName,
-          purchasedQty: 0,
-          totalPurchaseCost: 0,
-          soldQty: 0,
-          totalSalesRevenue: 0,
-        };
-      }
+        if (!inventoryMap[itemKey]) {
+          inventoryMap[itemKey] = {
+            name: itemName,
+            purchasedQty: 0,
+            totalPurchaseCost: 0,
+            soldQty: 0,
+            totalSalesRevenue: 0,
+          };
+        }
 
-      inventoryMap[itemKey].purchasedQty += qty;
-      inventoryMap[itemKey].totalPurchaseCost += totalCost;
+        inventoryMap[itemKey].purchasedQty += qty;
+        inventoryMap[itemKey].totalPurchaseCost += totalCost;
+      });
     });
 
     // 2. Process project spare parts as stock outflow and billed sales
@@ -262,9 +257,8 @@ function Stocks() {
   const resetFilters = () => {
     setSearchTerm('');
     setSelectedCompany('ALL');
-    const currentDateFilters = getCurrentDateFilters();
-    setSelectedMonth(currentDateFilters.month);
-    setSelectedDate(currentDateFilters.date);
+    setSelectedMonth('');
+    setSelectedDate('');
   };
 
   if (loading) return <div className={styles.loadingState}>⏳ Loading Stock & Profit Analytics...</div>;
