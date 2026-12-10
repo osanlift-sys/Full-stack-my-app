@@ -103,12 +103,14 @@
 }
 
 .supplierReportViewport {
+  width: 100%;
   overflow-x: auto;
 }
 
 .supplierPdfDocument {
   box-sizing: border-box;
-  width: 900px;
+  width: 100%;
+  min-width: 0;
   padding: 8px;
   background: #fff;
   color: #1e293b;
