@@ -70,6 +70,10 @@ test("attendance and challan inputs reject unexpected fields", () => {
     employeeId: "employee-1", date: "2026-11-18", role: "ADMIN",
   }).success, false);
   assert.equal(challanCreateSchema.safeParse({
+    workOrderNo: "PO-123",
+    items: [{ description: "Part", quantity: "1" }],
+  }).success, true);
+  assert.equal(challanCreateSchema.safeParse({
     items: [{ description: "Part", quantity: "1" }],
     totalAmount: "100",
   }).success, false);

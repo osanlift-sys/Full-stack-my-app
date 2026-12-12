@@ -11,6 +11,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+/public.zip
 
 # --- Environment Variables & Secret Keys (নতুন যোগ করা হয়েছে) ---
 .env

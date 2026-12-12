@@ -92,6 +92,9 @@ challans.get("/:id", validateParams(idParamsSchema), async (req, res) => {
 challans.patch("/:id", validateParams(idParamsSchema), validateBody(challanUpdateSchema), async (req, res) => {
   res.json({ challan: await domain.updateChallan(req.user, req.validatedParams.id, req.validatedBody) });
 });
+challans.delete("/:id", validateParams(idParamsSchema), async (req, res) => {
+  res.json({ challan: await domain.deleteChallan(req.user, req.validatedParams.id) });
+});
 
 const projects = Router();
 projects.use(authenticate);

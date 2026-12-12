@@ -505,6 +505,7 @@ model Challan {
   companyName String?
   address     String?
   subject     String?
+  workOrderNo String?
   challanDate DateTime?     @db.Timestamptz(6)
   legacyData  Json          @default("{}") @db.JsonB
   createdAt   DateTime      @default(now()) @db.Timestamptz(6)

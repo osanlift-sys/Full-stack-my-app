@@ -18,6 +18,15 @@ const isNonStockService = (itemName) => {
 
 const isJobUnit = (unit) => String(unit || '').trim().toLowerCase() === 'job';
 
+const getTodayDate = () => {
+  const today = new Date();
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-');
+};
+
 function Stocks() {
   const dispatch = useDispatch();
 
@@ -36,7 +45,7 @@ function Stocks() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompany, setSelectedCompany] = useState('ALL');
   const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedDate, setSelectedDate] = useState(getTodayDate);
 
   useEffect(() => {
     dispatch(fetchAllSalesData());
@@ -258,7 +267,7 @@ function Stocks() {
     setSearchTerm('');
     setSelectedCompany('ALL');
     setSelectedMonth('');
-    setSelectedDate('');
+    setSelectedDate(getTodayDate());
   };
 
   if (loading) return <div className={styles.loadingState}>⏳ Loading Stock & Profit Analytics...</div>;

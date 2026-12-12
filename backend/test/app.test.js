@@ -212,6 +212,7 @@ test("domain mutation endpoints are mounted behind authentication", async () => 
     ["PATCH", "/api/v1/payroll/employees/employee-id/salary"],
     ["POST", "/api/v1/challans"],
     ["PATCH", "/api/v1/challans/challan-id"],
+    ["DELETE", "/api/v1/challans/challan-id"],
     ["POST", "/api/v1/projects"],
     ["PATCH", "/api/v1/projects/project-id"],
     ["DELETE", "/api/v1/projects/project-id"],

@@ -362,7 +362,8 @@ export async function updateEmployeeSalary(user, employeeId, data) {
 function serializeChallan(record) {
   return {
     id: record.id, challanNo: record.challanNo, companyName: record.companyName, address: record.address,
-    subject: record.subject, challanDate: record.challanDate?.toISOString() || null,
+    subject: record.subject, workOrderNo: record.workOrderNo,
+    challanDate: record.challanDate?.toISOString() || null,
     items: record.items.map((item) => ({
       id: item.id, description: item.description, quantity: item.quantity.toString(), unit: item.unit,
     })),
@@ -404,6 +405,7 @@ const challanData = (data) => ({
   ...(data.companyName !== undefined ? { companyName: data.companyName || null } : {}),
   ...(data.address !== undefined ? { address: data.address || null } : {}),
   ...(data.subject !== undefined ? { subject: data.subject || null } : {}),
+  ...(data.workOrderNo !== undefined ? { workOrderNo: data.workOrderNo || null } : {}),
   ...(data.challanDate !== undefined ? { challanDate: data.challanDate ? dateOnly(data.challanDate) : null } : {}),
 });
 const challanItems = (items) => items.map(({ description, quantity, unit }) => ({
@@ -429,6 +431,25 @@ export async function updateChallan(user, id, data) {
     });
   });
   return serializeChallan(record);
+}
+export async function deleteChallan(user, id) {
+  requirePermission(user, "clients_action_delete");
+  return prisma.$transaction(async (tx) => {
+    const record = await tx.challan.findUnique({ where: { id }, select: { id: true, challanNo: true } });
+    if (!record) throw new ApiError(404, "CHALLAN_NOT_FOUND", "Challan not found.");
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        actorEmail: user.email,
+        action: "CHALLAN_DELETED",
+        resourceType: "CHALLAN",
+        resourceId: id,
+        metadata: { challanNo: record.challanNo },
+      },
+    });
+    await tx.challan.delete({ where: { id } });
+    return { id };
+  });
 }
 
 const projectInclude = {

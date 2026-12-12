@@ -47,6 +47,7 @@ export const saveChallan = createAsyncThunk(
         companyName: challanData.toCompany || challanData.companyName,
         address: challanData.address,
         subject: challanData.subject,
+        workOrderNo: challanData.workOrderNo,
         challanDate: /^\d{4}-\d{2}-\d{2}$/.test(challanData.date || "")
           ? challanData.date
           : undefined,
@@ -60,6 +61,18 @@ export const saveChallan = createAsyncThunk(
         ? await apiClient.patch(`/challans/${encodeURIComponent(documentId)}`, payload)
         : await apiClient.post("/challans", payload);
       return toUiChallan(data.challan);
+    } catch (error) {
+      return rejectRequest(error, rejectWithValue);
+    }
+  }
+);
+
+export const deleteSavedChallan = createAsyncThunk(
+  "challan/deleteSavedChallan",
+  async (challanId, { rejectWithValue }) => {
+    try {
+      await apiClient.delete(`/challans/${encodeURIComponent(challanId)}`);
+      return challanId;
     } catch (error) {
       return rejectRequest(error, rejectWithValue);
     }
@@ -142,6 +155,7 @@ const challanSlice = createSlice({
     loadingChallan: false,
     loadingSavedChallans: false,
     savingChallan: false,
+    deletingChallan: false,
     error: null,
   },
   reducers: {
@@ -231,6 +245,21 @@ const challanSlice = createSlice({
       })
       .addCase(saveChallan.rejected, (state, action) => {
         state.savingChallan = false;
+        state.error = action.payload;
+      })
+      .addCase(deleteSavedChallan.pending, (state) => {
+        state.deletingChallan = true;
+        state.error = null;
+      })
+      .addCase(deleteSavedChallan.fulfilled, (state, action) => {
+        state.deletingChallan = false;
+        state.savedChallans = state.savedChallans.filter(
+          (challan) => challan.id !== action.payload
+        );
+        if (state.challanData?.id === action.payload) state.challanData = null;
+      })
+      .addCase(deleteSavedChallan.rejected, (state, action) => {
+        state.deletingChallan = false;
         state.error = action.payload;
       })
       .addCase(fetchSpecificOfferForChallan.pending, (state) => {

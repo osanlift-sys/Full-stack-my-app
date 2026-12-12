@@ -11,6 +11,7 @@ import signature from "../../assets/signature.png";
 import {
   clearOffersList,
   createCustomChallan,
+  deleteSavedChallan,
   fetchAllCompanies,
   fetchOffersByCompany,
   fetchSavedChallanById,
@@ -40,6 +41,7 @@ const Challan = () => {
     loadingChallan, 
     loadingSavedChallans,
     savingChallan,
+    deletingChallan,
     error 
   } = useSelector((state) => state.challan);
 
@@ -150,6 +152,16 @@ const Challan = () => {
           dispatch(fetchSavedChallans());
         }
       });
+  };
+
+  const handleDeleteSavedChallan = () => {
+    if (!selectedSavedChallanId || !window.confirm('Delete this saved challan? This action cannot be undone.')) {
+      return;
+    }
+
+    dispatch(deleteSavedChallan(selectedSavedChallanId)).then((action) => {
+      if (deleteSavedChallan.fulfilled.match(action)) handleReset();
+    });
   };
 
   const handleRemoveItem = (indexToRemove) => {
@@ -416,6 +428,17 @@ const Challan = () => {
             >
               {savingChallan ? '💾 Saving...' : selectedSavedChallanId ? '💾 Update Saved Challan' : '💾 Save Challan'}
             </button>
+            {selectedSavedChallanId && (
+              <button
+                type="button"
+                className={styles['btn-download-challan']}
+                onClick={handleDeleteSavedChallan}
+                disabled={deletingChallan || savingChallan}
+                style={{ backgroundColor: '#dc3545' }}
+              >
+                {deletingChallan ? 'Deleting...' : '🗑️ Delete Saved Challan'}
+              </button>
+            )}
             <button
               type="button"
               className={`${styles['btn-download-challan']} ${styles['signature-toggle']} ${showSignature ? styles['signature-enabled'] : ''}`}

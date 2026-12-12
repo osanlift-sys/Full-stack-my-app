@@ -75,6 +75,7 @@ export const challanCreateSchema = z.object({
   companyName: z.string().trim().max(200).optional(),
   address: z.string().trim().max(1000).optional(),
   subject: z.string().trim().max(300).optional(),
+  workOrderNo: z.string().trim().max(200).optional(),
   challanDate: isoDate.optional(),
   items: z.array(challanItemSchema).min(1).max(100),
 }).strict();
