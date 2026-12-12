@@ -20,6 +20,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+
     async function restore() {
       try {
         const accessToken = await tokenStorage.getAccessToken();
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
         if (active) setIsRestoring(false);
       }
     }
+
     restore();
     return () => {
       active = false;

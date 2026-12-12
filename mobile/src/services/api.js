@@ -1,3 +1,5 @@
+/* global process */
+
 import { tokenStorage } from "./tokenStorage";
 
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -74,10 +76,7 @@ async function fetchJson(path, { method = "GET", body, headers = {}, signal } = 
         code: data?.error?.code,
         message: data?.error?.message || `Request failed with status ${response.status}.`,
       };
-      throw new ApiError(
-        mobileMessageFor(error),
-        { status: error.status, code: error.code }
-      );
+      throw new ApiError(mobileMessageFor(error), { status: error.status, code: error.code });
     }
     return data;
   } catch (error) {
@@ -101,11 +100,12 @@ async function refreshSession() {
   if (!refreshInProgress) {
     refreshInProgress = (async () => {
       const refreshToken = await tokenStorage.getRefreshToken();
-      if (!refreshToken) throw new ApiError("Your session has expired. Please sign in again.", {
-        status: 401,
-        code: "UNAUTHENTICATED",
-      });
-
+      if (!refreshToken) {
+        throw new ApiError("Your session has expired. Please sign in again.", {
+          status: 401,
+          code: "UNAUTHENTICATED",
+        });
+      }
       const result = await fetchJson("/auth/refresh", {
         method: "POST",
         body: { refreshToken },
@@ -142,7 +142,6 @@ export async function apiRequest(path, options = {}) {
     return await fetchJson(path, { ...requestOptions, headers });
   } catch (error) {
     if (error.status !== 401 || !accessToken || !retryUnauthorized) throw error;
-
     try {
       const newAccessToken = await refreshSession();
       return await fetchJson(path, {
