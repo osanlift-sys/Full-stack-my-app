@@ -390,6 +390,17 @@ const Challan = () => {
                 </option>
               ))}
             </select>
+            {selectedSavedChallanId && (
+              <button
+                type="button"
+                className={styles['btn-download-challan']}
+                onClick={handleDeleteSavedChallan}
+                disabled={deletingChallan || savingChallan || loadingChallan}
+                style={{ backgroundColor: '#dc3545' }}
+              >
+                {deletingChallan ? 'Deleting...' : '🗑️ Delete Selected Challan'}
+              </button>
+            )}
           </div>
 
           <div className={`${styles['select-box']} select-box`} style={{ justifyContent: 'flex-end', gap: '8px' }}>
@@ -428,17 +439,6 @@ const Challan = () => {
             >
               {savingChallan ? '💾 Saving...' : selectedSavedChallanId ? '💾 Update Saved Challan' : '💾 Save Challan'}
             </button>
-            {selectedSavedChallanId && (
-              <button
-                type="button"
-                className={styles['btn-download-challan']}
-                onClick={handleDeleteSavedChallan}
-                disabled={deletingChallan || savingChallan}
-                style={{ backgroundColor: '#dc3545' }}
-              >
-                {deletingChallan ? 'Deleting...' : '🗑️ Delete Saved Challan'}
-              </button>
-            )}
             <button
               type="button"
               className={`${styles['btn-download-challan']} ${styles['signature-toggle']} ${showSignature ? styles['signature-enabled'] : ''}`}
