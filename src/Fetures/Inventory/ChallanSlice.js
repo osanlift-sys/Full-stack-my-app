@@ -43,6 +43,7 @@ export const saveChallan = createAsyncThunk(
   async ({ challanData, documentId }, { rejectWithValue }) => {
     try {
       const payload = {
+        offerId: challanData.offerId,
         challanNo: challanData.challanNo,
         companyName: challanData.toCompany || challanData.companyName,
         address: challanData.address,
@@ -119,6 +120,7 @@ export const fetchSpecificOfferForChallan = createAsyncThunk(
       const { data } = await apiClient.get(`/offers/${encodeURIComponent(offerId)}`);
       const offer = data.offer;
       return {
+        offerId: offer.id || offerId,
         offerNo: offer.offerNo || offer.id,
         challanNo: offer.offerNo || offer.id,
         date: new Date().toISOString().slice(0, 10),

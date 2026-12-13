@@ -361,7 +361,7 @@ export async function updateEmployeeSalary(user, employeeId, data) {
 
 function serializeChallan(record) {
   return {
-    id: record.id, challanNo: record.challanNo, companyName: record.companyName, address: record.address,
+    id: record.id, offerId: record.offerId, challanNo: record.challanNo, companyName: record.companyName, address: record.address,
     subject: record.subject, workOrderNo: record.workOrderNo,
     challanDate: record.challanDate?.toISOString() || null,
     items: record.items.map((item) => ({
@@ -379,6 +379,7 @@ function checkChallanAccess(user, write = false) {
 export async function listChallans(user, filters) {
   checkChallanAccess(user);
   const where = {
+    ...(filters.offerId ? { offerId: filters.offerId } : {}),
     ...(filters.search ? { OR: [
       { challanNo: { contains: filters.search, mode: "insensitive" } },
       { companyName: { contains: filters.search, mode: "insensitive" } },
@@ -401,6 +402,7 @@ export async function getChallan(id, user) {
   return serializeChallan(record);
 }
 const challanData = (data) => ({
+  ...(data.offerId !== undefined ? { offerId: data.offerId || null } : {}),
   ...(data.challanNo !== undefined ? { challanNo: data.challanNo || null } : {}),
   ...(data.companyName !== undefined ? { companyName: data.companyName || null } : {}),
   ...(data.address !== undefined ? { address: data.address || null } : {}),

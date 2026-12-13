@@ -60,6 +60,7 @@ export const salaryUpdateSchema = z.object({
 export const employeeParamsSchema = z.object({ employeeId: id }).strict();
 
 export const challanQuerySchema = z.object({
+  offerId: id.optional(),
   search: z.string().trim().max(120).optional(),
   ...dateRange,
   ...pagination,
@@ -71,6 +72,7 @@ const challanItemSchema = z.object({
   unit: z.string().trim().max(40).optional(),
 }).strict();
 export const challanCreateSchema = z.object({
+  offerId: id.optional(),
   challanNo: z.string().trim().max(100).optional(),
   companyName: z.string().trim().max(200).optional(),
   address: z.string().trim().max(1000).optional(),

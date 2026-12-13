@@ -83,7 +83,7 @@ Login and refresh responses also include `accessToken` and `refreshToken` in the
 | `GET` | `/payroll?month=YYYY-MM` | Read saved monthly payroll; employees can read their own with `emp_tab_payroll` |
 | `POST` | `/payroll/recalculate?month=YYYY-MM` | Admin recalculates and saves payroll from attendance and employee salary records |
 | `PATCH` | `/payroll/employees/:employeeId/salary` | Admin updates an employee's base salary and advance deduction |
-| `GET`, `POST` | `/challans` | List/create delivery challans; Admin or employees with client challan permissions |
+| `GET`, `POST` | `/challans` | List/create delivery challans with an optional linked `offerId`; supports exact `offerId` filtering; Admin or employees with client challan permissions |
 | `GET`, `PATCH` | `/challans/:id` | Read/update a saved challan |
 | `GET`, `POST` | `/projects` | List/create projects; clients see only projects for their companies |
 | `GET`, `PATCH`, `DELETE` | `/projects/:projectId` | Read/update/delete a project |

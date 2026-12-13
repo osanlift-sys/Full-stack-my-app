@@ -79,9 +79,12 @@ export const fetchSpecificOfferFromDb = createAsyncThunk(
 
       const offer = data.offer;
       const challanIdentifiers = [...new Set([offer.offerNo, offer.id].filter(Boolean))];
-      let matchedChallan = null;
+      const linkedChallans = offer.id
+        ? await fetchAllPages("/challans", { offerId: offer.id })
+        : [];
+      let matchedChallan = linkedChallans[0] || null;
 
-      for (const identifier of challanIdentifiers) {
+      for (const identifier of matchedChallan ? [] : challanIdentifiers) {
         const challans = await fetchAllPages("/challans", { search: identifier });
         matchedChallan = challans.find(
           (challan) =>

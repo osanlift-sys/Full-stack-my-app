@@ -501,6 +501,7 @@ model Payment {
 model Challan {
   id          String        @id @default(cuid())
   legacyId    String?       @unique
+  offerId     String?
   challanNo   String?
   companyName String?
   address     String?
@@ -514,6 +515,7 @@ model Challan {
 
   @@index([challanDate])
   @@index([challanNo])
+  @@index([offerId])
 }
 
 model ChallanItem {

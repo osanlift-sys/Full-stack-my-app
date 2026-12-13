@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   purchaseCreateSchema,
   challanCreateSchema,
+  challanQuerySchema,
   attendanceCreateSchema,
   attendanceRequestSchema,
   attendanceReviewSchema,
@@ -70,9 +71,11 @@ test("attendance and challan inputs reject unexpected fields", () => {
     employeeId: "employee-1", date: "2026-11-18", role: "ADMIN",
   }).success, false);
   assert.equal(challanCreateSchema.safeParse({
+    offerId: "offer-1",
     workOrderNo: "PO-123",
     items: [{ description: "Part", quantity: "1" }],
   }).success, true);
+  assert.equal(challanQuerySchema.safeParse({ offerId: "offer-1" }).success, true);
   assert.equal(challanCreateSchema.safeParse({
     items: [{ description: "Part", quantity: "1" }],
     totalAmount: "100",
