@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hre-pwa-static-v1'
+const CACHE_NAME = 'hre-pwa-static-v2'
 const CACHE_PREFIX = 'hre-pwa-'
 const PRECACHE_URLS = [
   '/',
