@@ -18,15 +18,6 @@ const isNonStockService = (itemName) => {
 
 const isJobUnit = (unit) => String(unit || '').trim().toLowerCase() === 'job';
 
-const getTodayDate = () => {
-  const today = new Date();
-  return [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-');
-};
-
 function Stocks() {
   const dispatch = useDispatch();
 
@@ -45,7 +36,6 @@ function Stocks() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCompany, setSelectedCompany] = useState('ALL');
   const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedDate, setSelectedDate] = useState(getTodayDate);
 
   useEffect(() => {
     dispatch(fetchAllSalesData());
@@ -115,7 +105,6 @@ function Stocks() {
                 'July', 'August', 'September', 'October', 'November', 'December',
               ].indexOf(bill.month) + 1
             );
-        if (selectedDate && (!usageDate || usageDate.toISOString().slice(0, 10) !== selectedDate)) return;
         if (selectedMonth && billMonth !== selectedMonth) return;
 
         const soldQuantity = quantity > 0 ? quantity : 1;
@@ -142,7 +131,6 @@ function Stocks() {
     // 1. Process Purchases
     purchaseItems.forEach((purchase) => {
       const pDate = parseDate(purchase.purchasedAt || purchase.date || purchase.createdAt);
-      if (selectedDate && (!pDate || pDate.toISOString().slice(0, 10) !== selectedDate)) return;
       if (selectedMonth && (!pDate || String(pDate.getMonth() + 1) !== selectedMonth)) return;
 
       const lines = Array.isArray(purchase.items) ? purchase.items : [purchase];
@@ -196,7 +184,6 @@ function Stocks() {
       if (selectedCompany !== 'ALL' && sale.companyName !== selectedCompany) return;
 
       const sDate = parseDate(sale.date || sale.createdAt || sale.invoiceDate);
-      if (selectedDate && sDate && sDate.toISOString().split('T')[0] !== selectedDate) return;
       if (selectedMonth && sDate && (sDate.getMonth() + 1).toString() !== selectedMonth) return;
 
       if (sale.items && Array.isArray(sale.items)) {
@@ -245,7 +232,7 @@ function Stocks() {
         stockValue,
       };
     });
-  }, [salesList, purchaseItems, projects, searchTerm, selectedCompany, selectedMonth, selectedDate]);
+  }, [salesList, purchaseItems, projects, searchTerm, selectedCompany, selectedMonth]);
 
   // Overall Totals
   const totals = useMemo(() => {
@@ -267,7 +254,6 @@ function Stocks() {
     setSearchTerm('');
     setSelectedCompany('ALL');
     setSelectedMonth('');
-    setSelectedDate(getTodayDate());
   };
 
   if (loading) return <div className={styles.loadingState}>⏳ Loading Stock & Profit Analytics...</div>;
@@ -347,11 +333,6 @@ function Stocks() {
               <option value="11">November</option>
               <option value="12">December</option>
             </select>
-          </div>
-
-          <div className={styles.filterItem}>
-            <label>📅 Specific Date:</label>
-            <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} />
           </div>
 
           <div className={`${styles.filterItem} ${styles.btnBox}`}>
