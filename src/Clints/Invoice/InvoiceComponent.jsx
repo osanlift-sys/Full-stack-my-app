@@ -171,6 +171,7 @@ const InvoiceComponent = () => {
 
     const sourceItems = targetData.items || targetData.products || [];
     const formattedItems = sourceItems.map((item) => ({
+      productId: item.productId,
       name: item.name || item.itemName || item.description || item.productName || '',
       quantity: parseFloat(item.quantity || item.qty || item.count) || 1,
       unit: item.unit || 'Pcs',
@@ -349,7 +350,11 @@ const InvoiceComponent = () => {
   const handleItemChange = (index, field, value) => {
     setEditableItems((prevItems) => {
       const updated = [...prevItems];
-      updated[index] = { ...updated[index], [field]: value };
+      updated[index] = {
+        ...updated[index],
+        ...(field === 'name' ? { productId: undefined } : {}),
+        [field]: value
+      };
       return updated;
     });
   };
@@ -362,6 +367,7 @@ const InvoiceComponent = () => {
       const updated = [...prevItems];
       updated[index] = {
         ...updated[index],
+        productId: selectedProduct.id || undefined,
         name: getProductName(selectedProduct),
         unit: selectedProduct.unit || selectedProduct.Unit || updated[index]?.unit || 'Pcs',
         price: parseFloat(getProductPrice(selectedProduct)) || 0

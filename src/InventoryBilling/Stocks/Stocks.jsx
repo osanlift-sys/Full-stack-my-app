@@ -17,6 +17,7 @@ const isNonStockService = (itemName) => {
 };
 
 const isJobUnit = (unit) => String(unit || '').trim().toLowerCase() === 'job';
+const normalizeItemKey = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function Stocks() {
   const dispatch = useDispatch();
@@ -87,7 +88,7 @@ function Stocks() {
       (project.billList || []).forEach((bill) => {
         const stockId = bill.sparePartsStockId;
         const itemName = stockNamesById.get(stockId) || bill.sparePartsName || '';
-        const itemKey = itemName.trim().toLowerCase();
+        const itemKey = normalizeItemKey(itemName);
         if (!itemKey) return;
 
         const quantity = Number(bill.sparePartsQuantity) || 0;
@@ -135,12 +136,12 @@ function Stocks() {
 
       const lines = Array.isArray(purchase.items) ? purchase.items : [purchase];
       lines.forEach((line) => {
-        const rawName = line.productName || line.ItemsName || line.itemName || line.name || 'Unknown Item';
+        const rawName = stockNamesById.get(line.productId) || line.productName || line.ItemsName || line.itemName || line.name || 'Unknown Item';
         const itemName = rawName.trim();
         if (isNonStockService(itemName) || isJobUnit(line.unit || line.Unit)) return;
-        const itemKey = itemName.toLowerCase();
+        const itemKey = normalizeItemKey(itemName);
 
-        if (searchTerm && !itemKey.includes(searchTerm.toLowerCase())) return;
+        if (searchTerm && !itemKey.includes(normalizeItemKey(searchTerm))) return;
 
         const projectDeductedQty = Array.isArray(purchase.items)
           ? 0
@@ -188,12 +189,12 @@ function Stocks() {
 
       if (sale.items && Array.isArray(sale.items)) {
         sale.items.forEach((item) => {
-          const rawName = item.name || item.itemName || 'Unknown Item';
+          const rawName = stockNamesById.get(item.productId) || item.name || item.itemName || item.description || item.productName || 'Unknown Item';
           const itemName = rawName.trim();
           if (isNonStockService(itemName) || isJobUnit(item.unit || item.Unit)) return;
-          const itemKey = itemName.toLowerCase();
+          const itemKey = normalizeItemKey(itemName);
 
-          if (searchTerm && !itemKey.includes(searchTerm.toLowerCase())) return;
+          if (searchTerm && !itemKey.includes(normalizeItemKey(searchTerm))) return;
 
           const qty = Number(item.quantity || item.qty) || 0;
           const unitPrice = Number(item.price || item.unitPrice || item.rate) || 0;
