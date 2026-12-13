@@ -387,6 +387,52 @@ function TotalPurchase() {
           </div>
         </div>
 
+        {!activeSupplier ? (
+          <section className={styles.tableSection}>
+            <h3 className={styles.sectionHeading}>Company-wise Purchase Summary</h3>
+            <div className={styles.tableWrapper}>
+              <table className={`${styles.purchaseTable} ${styles.companySummaryTable}`}>
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Purchase Transactions</th>
+                    <th className={styles.textRight}>Total Purchase</th>
+                    <th className={styles.textCenter}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {suppliers.length ? suppliers.map((supplier) => (
+                    <tr key={supplier.name}>
+                      <td>
+                        <button className={styles.companyLink} onClick={() => navigate(`/InventoryBilling/TotalPurchase/supplier/${encodeURIComponent(supplier.name)}`)}>
+                          {supplier.name}
+                        </button>
+                      </td>
+                      <td>{supplier.transactions.length}</td>
+                      <td className={`${styles.textRight} ${styles.bold}`}>{money(supplier.total)}</td>
+                      <td>
+                        <div className={styles.actionBtnGroup}>
+                          <button className={styles.editBtn} disabled={working === supplier.name} onClick={() => editSupplier(supplier.name)}>Edit</button>
+                          <button className={styles.deleteBtn} disabled={working === supplier.name} onClick={() => removeSupplier(supplier.name)}>Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr><td colSpan="4" className={styles.noData}>No purchase transactions match these filters.</td></tr>
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan="2" className={`${styles.textRight} ${styles.bold}`}>Grand Total</td>
+                    <td className={`${styles.textRight} ${styles.bold} ${styles.textPrimary}`}>{money(grandTotal)}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         {activeSupplier ? (
           <>
             <div className={styles.supplierReportViewport}>
@@ -458,51 +504,6 @@ function TotalPurchase() {
         )}
       </div>
 
-      {!activeSupplier ? (
-        <section className={styles.tableSection}>
-          <h3 className={styles.sectionHeading}>Company-wise Purchase Summary</h3>
-          <div className={styles.tableWrapper}>
-            <table className={`${styles.purchaseTable} ${styles.companySummaryTable}`}>
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th>Purchase Transactions</th>
-                  <th className={styles.textRight}>Total Purchase</th>
-                  <th className={styles.textCenter}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.length ? suppliers.map((supplier) => (
-                  <tr key={supplier.name}>
-                    <td>
-                      <button className={styles.companyLink} onClick={() => navigate(`/InventoryBilling/TotalPurchase/supplier/${encodeURIComponent(supplier.name)}`)}>
-                        {supplier.name}
-                      </button>
-                    </td>
-                    <td>{supplier.transactions.length}</td>
-                    <td className={`${styles.textRight} ${styles.bold}`}>{money(supplier.total)}</td>
-                    <td>
-                      <div className={styles.actionBtnGroup}>
-                        <button className={styles.editBtn} disabled={working === supplier.name} onClick={() => editSupplier(supplier.name)}>Edit</button>
-                        <button className={styles.deleteBtn} disabled={working === supplier.name} onClick={() => removeSupplier(supplier.name)}>Delete</button>
-                      </div>
-                    </td>
-                  </tr>
-                )) : (
-                  <tr><td colSpan="4" className={styles.noData}>No purchase transactions match these filters.</td></tr>
-                )}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan="2" className={`${styles.textRight} ${styles.bold}`}>Grand Total</td>
-                  <td className={`${styles.textRight} ${styles.bold} ${styles.textPrimary}`}>{money(grandTotal)}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }

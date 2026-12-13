@@ -143,12 +143,17 @@ const InvoiceComponent = () => {
       headerInfo.address || 
       '';
 
-    const extractedSubject = 
+    const sourceSubject =
       targetData.subject || 
       headerInfo.subject || 
       'Bill / Invoice for Goods & Services';
 
+    const extractedSubject = targetData.sourceType === 'offer'
+      ? sourceSubject.replace(/^OFFER\s+FOR\b/i, 'INVOICE/BILL FOR')
+      : sourceSubject;
+
     const extractedPurchaseOrderNo =
+      targetData.challanWorkOrderNo ||
       targetData.purchaseOrderNo ||
       headerInfo.purchaseOrderNo ||
       targetData.workOrderNo ||

@@ -124,7 +124,7 @@ export const fetchSpecificOfferForChallan = createAsyncThunk(
         date: new Date().toISOString().slice(0, 10),
         toCompany: offer.companyName,
         address: offer.headerData?.address || "",
-        subject: offer.subject ? `Delivery Challan for ${offer.subject}` : "Delivery Challan",
+        subject: offer.subject ? `DELIVERY CHALLAN FOR ${offer.subject}` : "DELIVERY CHALLAN",
         items: (offer.items || []).map((item) => ({
           name: item.name || item.description || "",
           quantity: item.quantity || 1,

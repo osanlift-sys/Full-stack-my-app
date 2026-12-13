@@ -75,9 +75,26 @@ export const fetchSpecificOfferFromDb = createAsyncThunk(
     try {
       const resource = sourceType === "bill" ? "bills" : "offers";
       const { data } = await apiClient.get(`/${resource}/${encodeURIComponent(offerId)}`);
-      return sourceType === "bill"
-        ? { ...data.bill, sourceType: "bill" }
-        : { ...data.offer, sourceType: "offer" };
+      if (sourceType === "bill") return { ...data.bill, sourceType: "bill" };
+
+      const offer = data.offer;
+      const challanIdentifiers = [...new Set([offer.offerNo, offer.id].filter(Boolean))];
+      let matchedChallan = null;
+
+      for (const identifier of challanIdentifiers) {
+        const challans = await fetchAllPages("/challans", { search: identifier });
+        matchedChallan = challans.find(
+          (challan) =>
+            challan.challanNo?.trim().toLowerCase() === identifier.trim().toLowerCase()
+        );
+        if (matchedChallan) break;
+      }
+
+      return {
+        ...offer,
+        sourceType: "offer",
+        challanWorkOrderNo: matchedChallan?.workOrderNo || "",
+      };
     } catch (error) {
       return rejectRequest(error, rejectWithValue);
     }
