@@ -45,20 +45,20 @@ import "./Main.css";
 
 export const Main = () => {
   const user = useSelector((state) => state.auth?.user);
+  const isAdmin = user?.backendRole === "ADMIN" || user?.role === "Admin";
   const hasAiBayAccess =
-    user?.backendRole === "ADMIN" ||
-    user?.role === "Admin" ||
+    isAdmin ||
     (user?.backendRole === "EMPLOYEE" && user?.permissions?.nav_ai_bay === true);
 
   return (
     <div className="main">
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={isAdmin ? <Navigate to="/dashboard" replace /> : <Home />} />
         <Route path="/Services" element={<Services />} />
         <Route
           path="/dashboard"
           element={
-            user?.backendRole === "ADMIN"
+            isAdmin
               ? <OverallDashboard />
               : <Navigate to={user ? "/" : "/Login"} replace />
           }
