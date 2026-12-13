@@ -14,7 +14,11 @@ import styles from "./AuthForm.module.css";
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const getAuthenticatedHome = (authenticatedUser) =>
-  authenticatedUser?.backendRole === "CLIENT" ? "/Clints/ClientProfile" : "/";
+  authenticatedUser?.backendRole === "CLIENT"
+    ? "/Clints/ClientProfile"
+    : authenticatedUser?.backendRole === "ADMIN"
+      ? "/dashboard"
+      : "/";
 
 const AuthForm = ({ initialMode = "signup" }) => {
   const [isSignUp, setIsSignUp] = useState(initialMode === "signup");

@@ -22,6 +22,7 @@ import IncomeFromInstallationPage from "../AIBay/pages/IncomeFromInstallationPag
 import IncomeFromServiceSalesPage from "../AIBay/pages/IncomeFromServiceSalesPage";
 import IncomeFromServicingProjectsPage from "../AIBay/pages/IncomeFromServicingProjectsPage";
 import IncomeFromSparePartsPage from "../AIBay/pages/IncomeFromSparePartsPage";
+import OverallDashboard from "../Dashboard/OverallDashboard";
 import Home from "../Home/Home";
 import InventoryBilling from "../InventoryBilling/InventoryBilling";
 import Purchase from "../InventoryBilling/Purchase/Purchase";
@@ -54,6 +55,14 @@ export const Main = () => {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/Services" element={<Services />} />
+        <Route
+          path="/dashboard"
+          element={
+            user?.backendRole === "ADMIN"
+              ? <OverallDashboard />
+              : <Navigate to={user ? "/" : "/Login"} replace />
+          }
+        />
         <Route
           path="/ai-bay"
           element={

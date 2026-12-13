@@ -85,6 +85,16 @@ export const Header = () => {
             Our Services
           </NavLink>
 
+          {isAdmin && (
+            <NavLink
+              className={({ isActive }) => (isActive ? Style.active : Style.link)}
+              to="/dashboard"
+              onClick={closeMobileMenu}
+            >
+              Dashboard
+            </NavLink>
+          )}
+
           {user?.backendRole === "CLIENT" && (
             <NavLink
               className={({ isActive }) => (isActive ? Style.active : Style.link)}
