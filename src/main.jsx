@@ -7,6 +7,7 @@ import App from './App.jsx'
 import { store } from './App/Store.js'
 import { restoreSession, syncAuthenticatedUser } from './Fetures/Inventory/authSlice.js'
 import './index.css'
+import './registerServiceWorker.js'
 
 function AuthSessionSync() {
   useEffect(() => {
