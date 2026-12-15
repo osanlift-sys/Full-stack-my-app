@@ -320,14 +320,6 @@ const ProjectDetails = () => {
   const handleBillSubmit = async (e) => {
     e.preventDefault();
     const sparePartsQuantity = Number(billForm.sparePartsQuantity) || 0;
-    if (sparePartsQuantity > 0 && !billForm.sparePartsStockId) {
-      alert('Please select a spare part from the stock suggestions before saving.');
-      return;
-    }
-    if (sparePartsQuantity > 0) {
-      alert('This bill cannot be saved with a stock quantity: the API has no atomic project-service-record and inventory-adjustment endpoint.');
-      return;
-    }
 
     const billData = {
       ...billForm,
@@ -618,6 +610,19 @@ const ProjectDetails = () => {
                     min="0"
                     step="1"
                     value={billForm.sparePartsQuantity}
+                    onChange={handleBillInputChange}
+                  />
+                </div>
+
+                <div className="input-field">
+                  <label>Spare Parts Rate (৳ / Pc)</label>
+                  <input
+                    type="number"
+                    placeholder="0.00"
+                    name="sparePartsUnitPrice"
+                    min="0"
+                    step="0.01"
+                    value={billForm.sparePartsUnitPrice}
                     onChange={handleBillInputChange}
                   />
                 </div>
