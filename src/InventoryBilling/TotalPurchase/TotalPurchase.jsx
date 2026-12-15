@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  clearAllPurchaseData,
   deletePurchaseSupplier,
   deletePurchaseTransaction,
   fetchTotalPurchase,
@@ -241,11 +240,6 @@ function TotalPurchase() {
     }
   }
 
-  function clearPurchases() {
-    if (!window.confirm("Clear all purchase transactions? Stock will be adjusted where possible.")) return;
-    runAction("all", () => clearAllPurchaseData());
-  }
-
   function editSupplier(name) {
     const newName = window.prompt("Update supplier / company name:", name)?.trim();
     if (!newName || newName === name) return;
@@ -346,11 +340,7 @@ function TotalPurchase() {
               Back to Summary
             </button>
           </div>
-        ) : (
-          <button className={styles.clearButton} disabled={!purchases.length || working === "all"} onClick={clearPurchases}>
-            {working === "all" ? "Clearing…" : "Clear All Purchase Data"}
-          </button>
-        )}
+        ) : null}
       </div>
       {error ? <p role="alert" className={styles.errorBanner}>Purchase refresh failed: {error}</p> : null}
       {actionError ? <p role="alert" className={styles.errorBanner}>{actionError}</p> : null}

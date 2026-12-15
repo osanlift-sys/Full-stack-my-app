@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { setSelectedRequest, setSupportRequests } from "../Fetures/Inventory/supportSlice";
-import { apiClient } from "../api/apiClient";
+import { apiClient, getApiErrorMessage } from "../api/apiClient";
 import { fetchAllPages } from "../api/apiResources";
 import styles from "./AdminPanel.module.css";
 
@@ -216,9 +216,10 @@ function AdminPanel() {
         { decision: decision === "approve" ? "APPROVED" : "REJECTED" }
       );
       await fetchData();
+      setSignupRequests((current) => current.filter((request) => request.id !== req.id));
     } catch (error) {
       console.error(`Failed to ${decision} signup request:`, error);
-      alert(error.message || `Failed to ${decision} signup request.`);
+      alert(getApiErrorMessage(error) || `Failed to ${decision} signup request.`);
     } finally {
       setProcessingRequestId(null);
     }
@@ -242,9 +243,15 @@ function AdminPanel() {
       }
       await apiClient.patch(`/admin/users/${encodeURIComponent(request.id)}/status`, payload);
       await fetchData();
+      setPendingClientRequests((current) => current.filter((client) => client.id !== request.id));
+      setClientCompanySelections((current) => {
+        const next = { ...current };
+        delete next[request.id];
+        return next;
+      });
     } catch (requestError) {
       console.error(`Failed to ${decision} client signup request:`, requestError);
-      alert(requestError?.response?.data?.error?.message || requestError.message || `Failed to ${decision} client signup request.`);
+      alert(getApiErrorMessage(requestError) || `Failed to ${decision} client signup request.`);
     } finally {
       setProcessingRequestId(null);
     }
