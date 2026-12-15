@@ -209,7 +209,7 @@ export async function updateAccountStatus(actor, userId, status, companyId) {
     }
 
     if (status === "ACTIVE") {
-      if (!user.emailVerifiedAt) {
+      if (!user.emailVerifiedAt && user.role !== "CLIENT") {
         throw new ApiError(409, "EMAIL_NOT_VERIFIED", "The user must verify their email before activation.");
       }
       if (user.role === "EMPLOYEE" && user.employee?.approvalStatus !== "APPROVED") {
@@ -248,7 +248,12 @@ export async function updateAccountStatus(actor, userId, status, companyId) {
 
     await tx.user.update({
       where: { id: userId },
-      data: { status },
+      data: {
+        status,
+        ...(status === "ACTIVE" && user.role === "CLIENT" && !user.emailVerifiedAt
+          ? { emailVerifiedAt: new Date() }
+          : {}),
+      },
     });
     if (user.role === "SELLER" && user.seller) {
       await tx.sellerProfile.update({

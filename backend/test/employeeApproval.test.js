@@ -7,7 +7,7 @@ process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-with-at-least-32-character
 process.env.FRONTEND_BASE_URL = "https://frontend.example";
 process.env.COOKIE_SECURE = "true";
 
-const [{ reviewEmployeeRequest }, { login }, { default: prisma }, { default: bcrypt }] =
+const [{ reviewEmployeeRequest, updateAccountStatus }, { login }, { default: prisma }, { default: bcrypt }] =
   await Promise.all([
     import("../src/services/adminService.js"),
     import("../src/services/authService.js"),
@@ -77,6 +77,53 @@ test("admin approval activates an employee and marks email verified", async (t) 
     { id: "admin-id", email: "admin@example.com" },
     employee.id,
     "APPROVED"
+  );
+
+  assert.equal(userUpdate.status, "ACTIVE");
+  assert.ok(userUpdate.emailVerifiedAt instanceof Date);
+  assert.equal(result.status, "ACTIVE");
+  assert.equal(result.emailVerifiedAt.getTime(), userUpdate.emailVerifiedAt.getTime());
+});
+
+test("admin approval activates an unverified client and verifies their email", async (t) => {
+  const client = {
+    id: "client-user",
+    email: "client@example.com",
+    name: "Example Client",
+    role: "CLIENT",
+    status: "PENDING",
+    emailVerifiedAt: null,
+    employee: null,
+    seller: null,
+    clientMemberships: [],
+    permissions: [],
+  };
+  let userUpdate;
+  const tx = {
+    user: {
+      findUnique: async () => client,
+      update: async ({ data }) => {
+        userUpdate = data;
+        Object.assign(client, data);
+        return client;
+      },
+    },
+    company: {
+      findUnique: async () => ({ id: "company-id", status: "ACTIVE" }),
+    },
+    clientMembership: {
+      upsert: async () => ({}),
+    },
+    auditLog: { create: async () => ({}) },
+  };
+
+  stub(t, prisma, "$transaction", (callback) => callback(tx));
+
+  const result = await updateAccountStatus(
+    { id: "admin-id", email: "admin@example.com" },
+    client.id,
+    "ACTIVE",
+    "company-id"
   );
 
   assert.equal(userUpdate.status, "ACTIVE");

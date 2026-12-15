@@ -238,7 +238,6 @@ function AdminPanel() {
       if (decision === "approve") {
         const companyId = clientCompanySelections[request.id];
         if (!companyId) throw new Error("Select an active company before approving this client.");
-        if (!request.emailVerifiedAt) throw new Error("The client must verify their email before approval.");
         payload.companyId = companyId;
       }
       await apiClient.patch(`/admin/users/${encodeURIComponent(request.id)}/status`, payload);
@@ -469,7 +468,8 @@ function AdminPanel() {
                     <strong>Requested company:</strong> {request.requestedCompanyName || "Select a company"}
                   </p>
                   <p className={styles.requestDetail}>
-                    <strong>Email:</strong> {request.emailVerifiedAt ? "Verified" : "Not verified"}
+                    <strong>Email:</strong>{" "}
+                    {request.emailVerifiedAt ? "Verified" : "Not verified (verified on approval)"}
                   </p>
                   <label className={styles.requestDetail} htmlFor={`client-company-${request.id}`}>
                     Assign company
@@ -492,7 +492,7 @@ function AdminPanel() {
                     <button
                       className={styles.approveBtn}
                       onClick={() => handleClientSignupRequest(request, "approve")}
-                      disabled={processingRequestId === request.id || !request.emailVerifiedAt || !clientCompanySelections[request.id]}
+                      disabled={processingRequestId === request.id || !clientCompanySelections[request.id]}
                     >
                       {processingRequestId === request.id ? "Please wait..." : "Approve client"}
                     </button>
