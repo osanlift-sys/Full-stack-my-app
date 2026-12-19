@@ -1,8 +1,6 @@
 const DATABASE_NAME = 'inventory-and-billing-file-storage';
 const STORE_NAME = 'directory-handles';
 const DIRECTORY_HANDLE_KEY = 'offer-pdf-root';
-const APP_FOLDER_NAME = 'Osan Lift';
-
 let rootDirectoryHandle;
 let userSelectedDirectory = false;
 
@@ -83,6 +81,18 @@ export const requestOfferPdfDirectory = () => {
   });
 };
 
+export const chooseOfferPdfDirectory = async () => {
+  if (!isOfferPdfStorageSupported()) {
+    throw new Error('Saving to a selected folder requires Chrome or Edge with folder access enabled.');
+  }
+
+  const handle = await window.showDirectoryPicker({ id: 'offer-pdf-root', mode: 'readwrite' });
+  userSelectedDirectory = true;
+  rootDirectoryHandle = handle;
+  await storeDirectoryHandle(handle);
+  return handle;
+};
+
 const safeName = (value, fallback) => {
   const cleaned = Array.from(String(value || ''))
     .map((character) => {
@@ -120,8 +130,7 @@ export const saveOfferRelatedPdf = async (
   blob,
   { companyName, offerId, fileName }
 ) => {
-  const appDirectory = await rootHandle.getDirectoryHandle(APP_FOLDER_NAME, { create: true });
-  const companyDirectory = await appDirectory.getDirectoryHandle(
+  const companyDirectory = await rootHandle.getDirectoryHandle(
     safeName(companyName, 'Unknown Company'),
     { create: true }
   );
@@ -132,20 +141,68 @@ export const saveOfferRelatedPdf = async (
   await writePdfFile(offerDirectory, blob, fileName);
 };
 
-export const saveServicingDocumentPdf = async (
+export const saveChallanPdf = async (
   rootHandle,
   blob,
-  { companyName, fileName }
+  { companyName, challanId, fileName }
 ) => {
-  const appDirectory = await rootHandle.getDirectoryHandle(APP_FOLDER_NAME, { create: true });
-  const servicingBillDirectory = await appDirectory.getDirectoryHandle('Servicing_bill', {
-    create: true,
-  });
-  const companyDirectory = await servicingBillDirectory.getDirectoryHandle(
+  const companyDirectory = await rootHandle.getDirectoryHandle(
     safeName(companyName, 'Unknown Company'),
     { create: true }
   );
-  await writePdfFile(companyDirectory, blob, fileName);
+  const challanDirectory = await companyDirectory.getDirectoryHandle(
+    safeName(challanId, 'Unknown Challan'),
+    { create: true }
+  );
+  await writePdfFile(challanDirectory, blob, fileName);
+};
+
+export const saveInvoicePdf = async (
+  rootHandle,
+  blob,
+  { companyName, invoiceId, fileName }
+) => {
+  const companyDirectory = await rootHandle.getDirectoryHandle(
+    safeName(companyName, 'Unknown Company'),
+    { create: true }
+  );
+  const invoiceDirectory = await companyDirectory.getDirectoryHandle(
+    safeName(invoiceId, 'Unknown Invoice'),
+    { create: true }
+  );
+  await writePdfFile(invoiceDirectory, blob, fileName);
+};
+
+export const saveProjectPdf = async (
+  rootHandle,
+  blob,
+  { companyName, projectId, fileName }
+) => {
+  const companyDirectory = await rootHandle.getDirectoryHandle(
+    safeName(companyName, 'Unknown Company'),
+    { create: true }
+  );
+  const projectDirectory = await companyDirectory.getDirectoryHandle(
+    safeName(projectId, 'Unknown Project'),
+    { create: true }
+  );
+  await writePdfFile(projectDirectory, blob, fileName);
+};
+
+export const saveServicingDocumentPdf = async (
+  rootHandle,
+  blob,
+  { companyName, projectId, fileName }
+) => {
+  const companyDirectory = await rootHandle.getDirectoryHandle(
+    safeName(companyName, 'Unknown Company'),
+    { create: true }
+  );
+  const projectDirectory = await companyDirectory.getDirectoryHandle(
+    safeName(projectId, 'Unknown Project'),
+    { create: true }
+  );
+  await writePdfFile(projectDirectory, blob, fileName);
 };
 
 export const savePurchaseSupplierPdf = async (
@@ -153,8 +210,7 @@ export const savePurchaseSupplierPdf = async (
   blob,
   { supplierName, fileName }
 ) => {
-  const appDirectory = await rootHandle.getDirectoryHandle(APP_FOLDER_NAME, { create: true });
-  const supplierDirectory = await appDirectory.getDirectoryHandle(
+  const supplierDirectory = await rootHandle.getDirectoryHandle(
     safeName(supplierName, 'Unknown Supplier'),
     { create: true }
   );

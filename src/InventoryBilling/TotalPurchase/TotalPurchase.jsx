@@ -267,17 +267,12 @@ function TotalPurchase() {
       setActionError("There is no supplier purchase data to download.");
       return;
     }
-    if (!isOfferPdfStorageSupported()) {
-      setActionError("Saving to D: drive requires Chrome or Edge with folder access enabled.");
-      return;
-    }
 
     setIsGeneratingPdf(true);
     setActionError("");
     const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
     const fileName = `Purchase_Supplier_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`;
     try {
-      const rootHandle = await requestOfferPdfDirectory();
       const element = supplierDetailsRef.current;
       if (!element) throw new Error("Supplier purchase report is not available.");
       const pdf = await html2pdf().set({
@@ -295,6 +290,11 @@ function TotalPurchase() {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"] },
       }).from(element).toPdf().get("pdf");
+      if (!isOfferPdfStorageSupported()) {
+        pdf.save(fileName);
+        return;
+      }
+      const rootHandle = await requestOfferPdfDirectory();
       await savePurchaseSupplierPdf(rootHandle, pdf.output("blob"), {
         supplierName: activeSupplier,
         fileName,
@@ -330,7 +330,7 @@ function TotalPurchase() {
             <button
               type="button"
               className={styles.pdfButton}
-              title="Select the D: drive root on first use. Saved under Osan Lift\\supplier company name."
+              title="Choose a folder the first time; PDFs are saved under selected folder\\supplier name."
               onClick={downloadSupplierPdf}
               disabled={isGeneratingPdf || selectedTransactions.length === 0}
             >

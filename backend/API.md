@@ -16,9 +16,7 @@ In development, browser origins using HTTP on `localhost`, `127.0.0.1`, or `[::1
 
 ## Session and CSRF
 
-Browser sessions continue to use HttpOnly access and refresh cookies. Browser requests must send credentials. Before unsafe requests (`POST`, `PUT`, `PATCH`, `DELETE`), obtain a CSRF token from `GET /auth/csrf` and send it as `X-CSRF-Token`; the cookie must also be present.
-
-Login and refresh responses also include `accessToken` and `refreshToken` in the JSON body for native clients. Store these credentials securely and send `Authorization: Bearer <accessToken>` on protected requests. Native requests mark themselves with `X-Client-Type: mobile`; originless native requests do not need a CSRF token, including when a device retains cookies. Refresh by posting `{ "refreshToken": "<refreshToken>" }` to `/auth/refresh`; the response rotates and returns both tokens. Native refresh/logout requests carrying that explicit token do not require CSRF even if the device also sends cookies. Logout accepts the refresh token in the request body to revoke the mobile session. Requests with no `Origin` are permitted for native clients; browser CORS origins remain governed by `FRONTEND_BASE_URL` and `FRONTEND_ORIGINS`.
+Browser sessions use HttpOnly access and refresh cookies. Browser requests must send credentials. Before unsafe requests (`POST`, `PUT`, `PATCH`, `DELETE`), obtain a CSRF token from `GET /auth/csrf` and send it as `X-CSRF-Token`; the cookie must also be present. Browser CORS origins are governed by `FRONTEND_BASE_URL` and `FRONTEND_ORIGINS`.
 
 ## Endpoints
 

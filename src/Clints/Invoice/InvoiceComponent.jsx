@@ -29,7 +29,7 @@ import InvoiceHeader from '../../Pad/InvoiceHeader.jsx';
 import {
   isOfferPdfStorageSupported,
   requestOfferPdfDirectory,
-  saveOfferRelatedPdf
+  saveInvoicePdf
 } from '../../utils/offerPdfStorage';
 import './InvoiceComponent.css';
 
@@ -487,15 +487,12 @@ const InvoiceComponent = () => {
   }, [saveSuccess, updateSuccess, deleteSuccess, dispatch, handleReset]);
 
   const handleDownloadPDF = () => {
-    if (!isOfferPdfStorageSupported()) {
-      alert('Saving to a selected folder requires Chrome or Edge with folder access enabled.');
-      return;
-    }
-
-    const directoryHandlePromise = requestOfferPdfDirectory().then(
-      (handle) => ({ handle }),
-      (error) => ({ error })
-    );
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory().then(
+        (handle) => ({ handle }),
+        (error) => ({ error })
+      )
+      : Promise.resolve({ fallback: true });
     const currentData = challanData || manualInvoice;
     const selectedDocument = offersList.find((item) => item.id === selectedOfferId);
     const offerId =
@@ -619,11 +616,16 @@ const InvoiceComponent = () => {
           });
         })
         .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsPdfPrinting(false);
+            return;
+          }
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
-          await saveOfferRelatedPdf(directoryResult.handle, pdf.output('blob'), {
+          await saveInvoicePdf(directoryResult.handle, pdf.output('blob'), {
             companyName: editableHeader.toCompany,
-            offerId,
+            invoiceId: editableHeader.invoiceNo || offerId,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -796,7 +798,7 @@ const InvoiceComponent = () => {
               className="btn-download-pdf"
               onClick={handleDownloadPDF}
               disabled={isPdfPrinting}
-              title="Choose the D: drive root the first time; PDFs are saved under Osan lift\\Company\\Offer ID."
+              title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Invoice ID."
             >
               {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Invoice Bill (PDF)'}
             </button>

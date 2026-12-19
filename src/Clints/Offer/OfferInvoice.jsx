@@ -299,16 +299,12 @@ const OfferInvoice = () => {
       alert('Please save the offer first so it has an Offer ID.');
       return;
     }
-
-    if (!isOfferPdfStorageSupported()) {
-      alert('Saving to a selected folder requires Chrome or Edge with folder access enabled.');
-      return;
-    }
-
-    const directoryHandlePromise = requestOfferPdfDirectory().then(
-      (handle) => ({ handle }),
-      (error) => ({ error })
-    );
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory().then(
+        (handle) => ({ handle }),
+        (error) => ({ error })
+      )
+      : Promise.resolve({ fallback: true });
     const offerId = savedOfferInfo.offerNo || savedOfferInfo.id;
     setIsPdfPrinting(true);
     window.scrollTo(0, 0);
@@ -420,6 +416,11 @@ const OfferInvoice = () => {
           });
         })
         .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsPdfPrinting(false);
+            return;
+          }
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
           await saveOfferRelatedPdf(directoryResult.handle, pdf.output('blob'), {
@@ -550,7 +551,7 @@ const OfferInvoice = () => {
             className={styles.btnAction}
             onClick={handleDownloadPDF}
             disabled={isPdfPrinting}
-            title="Choose the D: drive root the first time; PDFs are saved under Osan lift\\Company\\Offer ID."
+            title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Offer ID."
           >
             {isPdfPrinting ? '⏳ Saving PDF...' : '📥 PDF'}
           </button>

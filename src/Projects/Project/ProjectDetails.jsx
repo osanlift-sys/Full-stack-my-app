@@ -10,6 +10,11 @@ import {
   saveBillToApi
 } from '../../Fetures/Inventory/ProjectsSlice';
 import { fetchPurchaseProducts } from '../../Fetures/Inventory/OfferSlice';
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  saveProjectPdf
+} from '../../utils/offerPdfStorage';
 import formatServicingDate from './formatServicingDate';
 
 import './ProjectDetails.css';
@@ -385,18 +390,41 @@ const ProjectDetails = () => {
 
     setIsExportingTable(true);
     setTimeout(() => {
+      const filename = `Project_Details_${project.projectName || 'Project'}.pdf`;
+      const directoryHandlePromise = isOfferPdfStorageSupported()
+        ? requestOfferPdfDirectory().then(
+          (handle) => ({ handle }),
+          (error) => ({ error })
+        )
+        : Promise.resolve({ fallback: true });
+
       html2pdf()
         .set({
           margin: 5,
-          filename: `Project_Details_${project.projectName || 'Project'}.pdf`,
+          filename,
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1280 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
           pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
         })
         .from(tableRef.current)
-        .save()
-        .then(() => setIsExportingTable(false))
+        .toPdf()
+        .get('pdf')
+        .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsExportingTable(false);
+            return;
+          }
+          const directoryResult = await directoryHandlePromise;
+          if (directoryResult.error) throw directoryResult.error;
+          await saveProjectPdf(directoryResult.handle, pdf.output('blob'), {
+            companyName: project.whoseProjects || project.projectName,
+            projectId: project.id || project.projectName,
+            fileName: filename
+          });
+          setIsExportingTable(false);
+        })
         .catch((error) => {
           console.error('Project details PDF export failed:', error);
           alert('Could not download the project details PDF.');
@@ -427,6 +455,7 @@ const ProjectDetails = () => {
             className="btn btn-download-table"
             onClick={handleDownloadTablePDF}
             disabled={isExportingTable}
+            title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Project ID."
           >
             {isExportingTable ? 'Preparing PDF...' : 'Download Table PDF'}
           </button>

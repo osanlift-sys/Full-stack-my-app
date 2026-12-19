@@ -23,7 +23,7 @@ import {
 import {
   isOfferPdfStorageSupported,
   requestOfferPdfDirectory,
-  saveOfferRelatedPdf
+  saveChallanPdf
 } from '../../utils/offerPdfStorage';
 import styles from './Challan.module.css';
 
@@ -189,17 +189,12 @@ const Challan = () => {
 
   const handleDownloadPDF = () => {
     if (!challanData) return;
-
-    if (!isOfferPdfStorageSupported()) {
-      alert('Saving to a selected folder requires Chrome or Edge with folder access enabled.');
-      return;
-    }
-
-    const directoryHandlePromise = requestOfferPdfDirectory().then(
-      (handle) => ({ handle }),
-      (error) => ({ error })
-    );
-    const offerId = challanData.offerNo || selectedOfferId || challanData.challanNo;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory().then(
+        (handle) => ({ handle }),
+        (error) => ({ error })
+      )
+      : Promise.resolve({ fallback: true });
     const filename = `Delivery_Challan_${challanData.challanNo}.pdf`;
     setIsPdfPrinting(true);
     window.scrollTo(0, 0);
@@ -310,11 +305,16 @@ const Challan = () => {
           });
         })
         .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsPdfPrinting(false);
+            return;
+          }
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
-          await saveOfferRelatedPdf(directoryResult.handle, pdf.output('blob'), {
+          await saveChallanPdf(directoryResult.handle, pdf.output('blob'), {
             companyName: editableHeader.toCompany || challanData.toCompany,
-            offerId,
+            challanId: challanData.challanNo || selectedSavedChallanId || selectedOfferId,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -451,7 +451,7 @@ const Challan = () => {
               className={styles['btn-download-challan']}
               onClick={handleDownloadPDF}
               disabled={isPdfPrinting}
-              title="Choose the D: drive root the first time; PDFs are saved under Osan lift\\Company\\Offer ID."
+              title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Challan ID."
             >
               {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Delivery Challan (PDF)'}
             </button>

@@ -283,23 +283,22 @@ test("development CORS allows Vite on a fallback localhost port", async () => {
   assert.equal(response.headers.get("access-control-allow-credentials"), "true");
 });
 
-test("CORS preflight allows the bearer authorization header", async () => {
+test("CORS preflight allows authorization and content headers", async () => {
   const response = await fetch(`${baseUrl}/api/v1/products`, {
     method: "OPTIONS",
     headers: {
       Origin: "http://localhost:5173",
       "Access-Control-Request-Method": "GET",
-      "Access-Control-Request-Headers": "authorization,content-type,x-client-type",
+      "Access-Control-Request-Headers": "authorization,content-type",
     },
   });
 
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), "http://localhost:5173");
   assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
-  assert.match(response.headers.get("access-control-allow-headers"), /x-client-type/i);
 });
 
-test("native JSON auth requests without cookies do not require browser CSRF tokens", async () => {
+test("originless JSON auth requests without cookies do not require browser CSRF tokens", async () => {
   const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
     method: "POST",
     headers: { "content-type": "application/json" },

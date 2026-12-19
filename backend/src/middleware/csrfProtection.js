@@ -10,16 +10,7 @@ export function csrfProtection(req, _res, next) {
     return;
   }
 
-  const authorization = req.get("authorization");
-  const hasBearerToken = /^Bearer\s+\S+$/i.test(authorization || "");
-  const hasNativeRefreshToken =
-    !req.get("origin") && typeof req.body?.refreshToken === "string" && req.body.refreshToken.length > 0;
-  const isOriginlessMobileClient =
-    !req.get("origin") && req.get("x-client-type") === "mobile";
   if (
-    hasBearerToken ||
-    hasNativeRefreshToken ||
-    isOriginlessMobileClient ||
     (!req.get("origin") && !req.headers.cookie)
   ) {
     next();

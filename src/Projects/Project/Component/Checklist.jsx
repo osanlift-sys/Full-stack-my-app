@@ -196,15 +196,12 @@ const Checklist = () => {
   };
 
   const handleDownloadPDF = () => {
-    if (!isOfferPdfStorageSupported()) {
-      alert('Saving to a selected folder requires Chrome or Edge with folder access enabled.');
-      return;
-    }
-
-    const directoryHandlePromise = requestOfferPdfDirectory().then(
-      (handle) => ({ handle }),
-      (error) => ({ error })
-    );
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory().then(
+        (handle) => ({ handle }),
+        (error) => ({ error })
+      )
+      : Promise.resolve({ fallback: true });
     const filename = `Checklist_${projectInfo.projectName || 'Project'}_${checklistData.month}.pdf`;
     setIsPdfPrinting(true);
     window.scrollTo(0, 0);
@@ -312,10 +309,16 @@ const Checklist = () => {
           });
         })
         .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsPdfPrinting(false);
+            return;
+          }
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
           await saveServicingDocumentPdf(directoryResult.handle, pdf.output('blob'), {
-            companyName: projectInfo.projectName,
+            companyName: projectInfo.whoseProjects || projectInfo.projectName,
+            projectId: projectInfo.id || projectInfo.projectName,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -341,7 +344,7 @@ const Checklist = () => {
             className="btn-download-pdf"
             onClick={handleDownloadPDF}
             disabled={isPdfPrinting}
-            title="Choose the D: drive root the first time; checklists are saved under Osan Lift\\Servicing_bill\\Company."
+            title="Choose a folder the first time; checklists are saved under selected folder\\Company\\Project ID."
           >
             {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Checklist (PDF)'}
           </button>
