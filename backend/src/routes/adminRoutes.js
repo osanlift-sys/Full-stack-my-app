@@ -14,6 +14,7 @@ import {
   updateAccountStatusController,
   updateEmployeeProfileController,
   updateUserPermissionsController,
+  deleteEmployeeAccountController,
 } from "../controllers/adminController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizeRoles } from "../middleware/authorize.js";
@@ -41,6 +42,7 @@ const router = Router();
 router.use(authenticate, authorizeRoles("ADMIN"));
 router.get("/users", validateQuery(userListQuerySchema), listUsersController);
 router.get("/users/:userId", validateParams(userIdParamsSchema), getUserController);
+router.delete("/users/:userId", validateParams(userIdParamsSchema), deleteEmployeeAccountController);
 router.patch("/users/:userId/profile", validateParams(userIdParamsSchema), validateBody(profileUpdateSchema), updateEmployeeProfileController);
 router.patch("/users/:userId/status", validateParams(userIdParamsSchema), validateBody(accountStatusSchema), updateAccountStatusController);
 router.patch("/users/:userId/role", validateParams(userIdParamsSchema), validateBody(userRoleSchema), assignRoleController);

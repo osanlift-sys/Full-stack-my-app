@@ -5,6 +5,7 @@ import Style from "./EmployeeData.module.css";
 
 function EmployeeData() {
   const { user } = useSelector((state) => state.auth || {});
+  const isOwner = String(user?.email || "").trim().toLowerCase() === "osanlift@gmail.com";
 
   // Sidebar Open/Collapsed state
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -36,16 +37,18 @@ function EmployeeData() {
         {!loading && (
           <nav className={Style.asideNav}>
             {/* Your Profile Link */}
-            <NavLink
-              to="YourProfile"
-              title="Your Profile"
-              className={({ isActive }) =>
-                isActive ? `${Style.asideLink} ${Style.active}` : Style.asideLink
-              }
-            >
-              <span className={Style.navIcon}>👤</span>
-              {isSidebarOpen && <span className={Style.linkText}>Your Profile</span>}
-            </NavLink>
+            {!isOwner && (
+              <NavLink
+                to="YourProfile"
+                title="Your Profile"
+                className={({ isActive }) =>
+                  isActive ? `${Style.asideLink} ${Style.active}` : Style.asideLink
+                }
+              >
+                <span className={Style.navIcon}>👤</span>
+                {isSidebarOpen && <span className={Style.linkText}>Your Profile</span>}
+              </NavLink>
+            )}
 
             {/* Attendance Link */}
             {(hasPermission("emp_tab_attendance") || hasPermission("canGiveAttendance")) && (

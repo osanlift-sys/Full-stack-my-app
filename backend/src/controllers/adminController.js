@@ -13,6 +13,7 @@ import {
   updateEmployeeProfile,
   updateSellerCommission,
   updateUserPermissions,
+  deleteEmployeeAccount,
 } from "../services/adminService.js";
 
 export async function listUsersController(req, res) {
@@ -21,6 +22,11 @@ export async function listUsersController(req, res) {
 
 export async function getUserController(req, res) {
   res.status(200).json({ user: await getUser(req.validatedParams.userId) });
+}
+
+export async function deleteEmployeeAccountController(req, res) {
+  await deleteEmployeeAccount(req.user, req.validatedParams.userId);
+  res.status(204).end();
 }
 
 export async function updateEmployeeProfileController(req, res) {

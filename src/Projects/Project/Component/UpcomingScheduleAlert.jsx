@@ -22,6 +22,7 @@ const UpcomingScheduleAlert = ({ upcomingSchedules, handleEdit, hasEditPermissio
               <th className={styles.textCenter}>Phone No</th>
               <th className={styles.textCenter}>Last Servicing Date</th>
               <th className={styles.textCenter}>Next Servicing Date</th>
+              <th>Required Parts</th>
               <th className={styles.textCenter}>Status / Remaining</th>
               <th className={styles.textCenter}>Action</th>
             </tr>
@@ -29,7 +30,7 @@ const UpcomingScheduleAlert = ({ upcomingSchedules, handleEdit, hasEditPermissio
           <tbody>
             {upcomingSchedules.length === 0 ? (
               <tr>
-                <td colSpan="8" className={styles.textCenter} style={{ color: '#64748b' }}>
+                <td colSpan="9" className={styles.textCenter} style={{ color: '#64748b' }}>
                   আগামী 5 দিনের মধ্যে কোনো সার্ভিসিং শিডিউল নেই।
                 </td>
               </tr>
@@ -46,6 +47,30 @@ const UpcomingScheduleAlert = ({ upcomingSchedules, handleEdit, hasEditPermissio
                   <td className={styles.textCenter}>{item.phoneNo || '-'}</td>
                   <td className={styles.textCenter}>{item.lastServiceDayDate}</td>
                   <td className={styles.textCenter}><strong>{item.nextServicingDate}</strong></td>
+                  <td>
+                    {item.requiredParts?.length ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {item.requiredParts.map((part) => (
+                          <span
+                            key={part.id}
+                            style={{
+                              display: 'inline-block',
+                              background: '#fff7ed',
+                              color: '#9a3412',
+                              border: '1px solid #fdba74',
+                              borderRadius: '6px',
+                              padding: '3px 6px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {part.partName} ({part.quantity} pcs)
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span style={{ color: '#64748b' }}>None</span>
+                    )}
+                  </td>
                   <td className={styles.textCenter}>
                     {item.daysRemaining === 0 ? (
                       <span className={styles.textToday}>আজকেই সার্ভিসের দিন!</span>

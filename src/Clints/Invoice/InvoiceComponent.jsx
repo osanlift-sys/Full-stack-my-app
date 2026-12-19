@@ -493,14 +493,13 @@ const InvoiceComponent = () => {
         (error) => ({ error })
       )
       : Promise.resolve({ fallback: true });
-    const currentData = challanData || manualInvoice;
-    const selectedDocument = offersList.find((item) => item.id === selectedOfferId);
-    const offerId =
-      selectedDocument?.offerNo ||
-      currentData?.offerNo ||
-      currentData?.billNo ||
+    const invoiceId =
+      activeBillIds?.billId ||
+      activeBillIds?.salesId ||
+      manualInvoice?.id ||
+      challanData?.id ||
       editableHeader.invoiceNo ||
-      selectedOfferId;
+      'Draft';
     const filename = `Invoice_Bill_${editableHeader.invoiceNo || 'Draft'}.pdf`;
     setIsPdfPrinting(true);
     window.scrollTo(0, 0);
@@ -625,7 +624,7 @@ const InvoiceComponent = () => {
           if (directoryResult.error) throw directoryResult.error;
           await saveInvoicePdf(directoryResult.handle, pdf.output('blob'), {
             companyName: editableHeader.toCompany,
-            invoiceId: editableHeader.invoiceNo || offerId,
+            invoiceId,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -798,7 +797,7 @@ const InvoiceComponent = () => {
               className="btn-download-pdf"
               onClick={handleDownloadPDF}
               disabled={isPdfPrinting}
-              title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Invoice ID."
+              title="Every download asks for a folder; PDFs are saved under selected folder\\Company\\Invoice ID."
             >
               {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Invoice Bill (PDF)'}
             </button>

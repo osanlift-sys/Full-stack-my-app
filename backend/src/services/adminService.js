@@ -56,6 +56,36 @@ function toManagedUser(user) {
   };
 }
 
+export async function deleteEmployeeAccount(actor, userId) {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        employee: { select: { id: true } },
+      },
+    });
+
+    if (!user) throw new ApiError(404, "USER_NOT_FOUND", "User not found.");
+    if (user.role !== "EMPLOYEE") {
+      throw new ApiError(400, "EMPLOYEE_DELETE_ONLY", "Only employee accounts can be permanently removed.");
+    }
+    if (normalizeEmail(user.email) === "osanlift@gmail.com") {
+      throw new ApiError(403, "OWNER_ACCOUNT_PROTECTED", "The owner account cannot be removed.");
+    }
+
+    await audit(tx, actor, "USER_PERMANENTLY_DELETED", "USER", userId, {
+      employeeId: user.employee?.id || null,
+      email: user.email,
+    });
+    await tx.user.delete({ where: { id: userId } });
+
+    return { deleted: true, userId };
+  });
+}
+
 export async function listUsers(filters) {
   const where = {
     ...(filters.role ? { role: filters.role } : {}),

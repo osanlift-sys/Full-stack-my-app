@@ -83,6 +83,7 @@ function ClintList() {
           className="btn-pdf"
           onClick={handleDownloadPDF}
           disabled={isPdfPrinting}
+          title="Every download asks for a folder; the PDF is saved directly in the selected folder."
         >
           {isPdfPrinting ? '⏳ Generating PDF...' : '📄 Download PDF'}
         </button>

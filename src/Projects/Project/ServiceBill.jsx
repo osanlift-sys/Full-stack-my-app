@@ -235,8 +235,8 @@ const ServiceBill = () => {
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
           await saveServicingDocumentPdf(directoryResult.handle, pdf.output('blob'), {
-            companyName: projectInfo.whoseProjects || projectInfo.projectName,
-            projectId: projectInfo.id || projectInfo.projectName,
+            projectName: projectInfo.projectName,
+            monthName: billInfo.month,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -263,7 +263,7 @@ const ServiceBill = () => {
             className="btn-download-pdf"
             onClick={handleDownloadPDF}
             disabled={isPdfPrinting}
-            title="Choose a folder the first time; bills are saved under selected folder\\Company\\Project ID."
+            title="Every download asks for a folder; bills are saved under selected folder\\Project Name\\Month\\file."
           >
             {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Service Bill (PDF)'}
           </button>

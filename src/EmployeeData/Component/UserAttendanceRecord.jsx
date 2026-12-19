@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { apiClient, getApiErrorMessage } from "../../api/apiClient";
 import { fetchAllPages } from "../../api/apiResources";
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePdfToMonthFolder,
+} from "../../utils/offerPdfStorage";
 import MonthFilter from "./MonthFilter";
 import styles from "./UserAttendanceRecord.module.css";
 
@@ -220,15 +225,37 @@ function UserAttendanceRecord({ employeeName, employeeEmail, employeeId, userRol
 
   const handleDownloadPDF = () => {
     const element = reportRef.current;
+    const filename = `${employeeDetails.name}_${currentMonth}_Payslip.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory()
+      : null;
     const opt = {
       margin: 8,
-      filename: `${employeeDetails.name}_${currentMonth}_Payslip.pdf`,
+      filename,
       image: { type: "jpeg", quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    html2pdf().set(opt).from(element).save();
+    html2pdf()
+      .set(opt)
+      .from(element)
+      .toPdf()
+      .get("pdf")
+      .then(async (pdf) => {
+        if (!isOfferPdfStorageSupported()) {
+          pdf.save(filename);
+          return;
+        }
+        const rootHandle = await directoryHandlePromise;
+        await savePdfToMonthFolder(rootHandle, pdf.output("blob"), {
+          monthName: currentMonth,
+          fileName: filename,
+        });
+      })
+      .catch((error) => {
+        console.error("Payslip PDF saving failed:", error);
+      });
   };
 
   return (

@@ -1,4 +1,9 @@
 import html2pdf from 'html2pdf.js';
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePdfToSelectedFolder,
+} from '../utils/offerPdfStorage.js';
 
 /**
  * Generates and downloads a PDF from a given React ref element.
@@ -21,9 +26,13 @@ export const downloadInvoicePDF = ({ elementRef, fileName = 'Invoice_Bill', setI
 
   setTimeout(() => {
     const element = elementRef.current;
+    const pdfFileName = `${fileName}.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory()
+      : null;
     const pdfOptions = {
       margin: 0,
-      filename: `${fileName}.pdf`,
+      filename: pdfFileName,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -32,8 +41,18 @@ export const downloadInvoicePDF = ({ elementRef, fileName = 'Invoice_Bill', setI
     html2pdf()
       .set(pdfOptions)
       .from(element)
-      .save()
-      .then(() => {
+      .toPdf()
+      .get('pdf')
+      .then(async (pdf) => {
+        if (!isOfferPdfStorageSupported()) {
+          pdf.save(pdfFileName);
+          if (setIsPdfPrinting) setIsPdfPrinting(false);
+          return;
+        }
+        const rootHandle = await directoryHandlePromise;
+        await savePdfToSelectedFolder(rootHandle, pdf.output('blob'), {
+          fileName: pdfFileName,
+        });
         if (setIsPdfPrinting) setIsPdfPrinting(false);
       })
       .catch((err) => {

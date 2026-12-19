@@ -314,7 +314,7 @@ const Challan = () => {
           if (directoryResult.error) throw directoryResult.error;
           await saveChallanPdf(directoryResult.handle, pdf.output('blob'), {
             companyName: editableHeader.toCompany || challanData.toCompany,
-            challanId: challanData.challanNo || selectedSavedChallanId || selectedOfferId,
+            challanId: challanData.id || selectedSavedChallanId || challanData.challanNo || selectedOfferId,
             fileName: filename
           });
           setIsPdfPrinting(false);
@@ -451,7 +451,7 @@ const Challan = () => {
               className={styles['btn-download-challan']}
               onClick={handleDownloadPDF}
               disabled={isPdfPrinting}
-              title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Challan ID."
+              title="Every download asks for a folder; PDFs are saved under selected folder\\Company\\Challan ID."
             >
               {isPdfPrinting ? '⏳ Saving PDF...' : '📥 Download Delivery Challan (PDF)'}
             </button>

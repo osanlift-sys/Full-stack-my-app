@@ -595,10 +595,24 @@ model Project {
   updatedAt           DateTime               @updatedAt @db.Timestamptz(6)
   company             Company?               @relation(fields: [companyId], references: [id], onDelete: SetNull)
   billList            ProjectServiceRecord[]
+  requiredParts       RequiredPart[]
   employeeAssignments ProjectEmployee[]
   checklists          ServiceChecklist[]
 
   @@index([companyId, status])
+}
+
+model RequiredPart {
+  id        Int      @id @default(autoincrement())
+  projectId String
+  partName  String
+  quantity  Int      @default(1)
+  notes     String?
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status])
 }
 
 model ProjectServiceRecord {

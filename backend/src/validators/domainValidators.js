@@ -105,6 +105,23 @@ export const projectCreateSchema = z.object({
 export const projectUpdateSchema = projectCreateSchema.partial()
   .refine((data) => Object.keys(data).length > 0, "Provide at least one field to update.");
 
+export const requiredPartCreateSchema = z.object({
+  partName: z.string().trim().min(1).max(200),
+  quantity: z.coerce.number().int().min(1).max(100000).default(1),
+  notes: z.string().trim().max(2000).optional().nullable(),
+}).strict();
+
+export const requiredPartUpdateSchema = z.object({
+  partName: z.string().trim().min(1).max(200).optional(),
+  quantity: z.coerce.number().int().min(1).max(100000).optional(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  status: z.enum(["PENDING", "INSTALLED"]).optional(),
+}).strict().refine((data) => Object.keys(data).length > 0, "Provide at least one field to update.");
+
+export const requiredPartParamsSchema = z.object({
+  partId: z.coerce.number().int().positive(),
+}).strict();
+
 const serviceRecordFields = {
   month: z.string().trim().max(80).optional(),
   servicingDate: isoDate.nullable().optional(),

@@ -1,5 +1,10 @@
 import html2pdf from 'html2pdf.js';
 import { useState } from 'react';
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePdfToSelectedFolder,
+} from '../../../utils/offerPdfStorage';
 import styles from '../Serviced_and_Schedule.module.css';
 import ProjectTableRow from './ProjectTableRow';
 
@@ -66,12 +71,18 @@ const MainProjectTable = ({
 
   const downloadPDF = () => {
     const element = document.getElementById('project-table-pdf');
-    
+    if (!element) return;
+
     element.classList.add('pdf-exporting');
+
+    const filename = `Project_Report_${selectedMonth || 'All'}.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory()
+      : null;
 
     const options = {
       margin:       [8, 8, 8, 8],
-      filename:     `Project_Report_${selectedMonth || 'All'}.pdf`,
+      filename,
       image:        { type: 'jpeg', quality: 0.98 },
       html2canvas:  { 
         scale: 2, 
@@ -82,9 +93,27 @@ const MainProjectTable = ({
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'landscape' }
     };
 
-    html2pdf().from(element).set(options).save().then(() => {
-      element.classList.remove('pdf-exporting');
-    });
+    html2pdf()
+      .from(element)
+      .set(options)
+      .toPdf()
+      .get('pdf')
+      .then(async (pdf) => {
+        if (!isOfferPdfStorageSupported()) {
+          pdf.save(filename);
+          return;
+        }
+        const rootHandle = await directoryHandlePromise;
+        await savePdfToSelectedFolder(rootHandle, pdf.output('blob'), {
+          fileName: filename,
+        });
+      })
+      .catch((error) => {
+        console.error('Project report PDF saving failed:', error);
+      })
+      .finally(() => {
+        element.classList.remove('pdf-exporting');
+      });
   };
 
   return (

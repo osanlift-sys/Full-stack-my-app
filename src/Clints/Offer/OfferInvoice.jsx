@@ -551,7 +551,7 @@ const OfferInvoice = () => {
             className={styles.btnAction}
             onClick={handleDownloadPDF}
             disabled={isPdfPrinting}
-            title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Offer ID."
+            title="Every download asks for a folder; PDFs are saved under selected folder\\Company\\Offer ID."
           >
             {isPdfPrinting ? '⏳ Saving PDF...' : '📥 PDF'}
           </button>

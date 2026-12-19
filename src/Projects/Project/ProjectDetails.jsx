@@ -10,6 +10,7 @@ import {
   saveBillToApi
 } from '../../Fetures/Inventory/ProjectsSlice';
 import { fetchPurchaseProducts } from '../../Fetures/Inventory/OfferSlice';
+import { apiClient } from '../../api/apiClient';
 import {
   isOfferPdfStorageSupported,
   requestOfferPdfDirectory,
@@ -54,6 +55,20 @@ const ProjectDetails = () => {
   const project = projects.find((p) => String(p.id) === String(id));
 
   const [showBillModal, setShowBillModal] = useState(false);
+  const [requiredParts, setRequiredParts] = useState([]);
+  const [requiredPartForm, setRequiredPartForm] = useState({
+    partName: '',
+    quantity: 1,
+    notes: '',
+  });
+  const [installPendingPartsOnComplete, setInstallPendingPartsOnComplete] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    apiClient.get(`/projects/${encodeURIComponent(id)}/parts`)
+      .then(({ data }) => setRequiredParts(Array.isArray(data.items) ? data.items : []))
+      .catch((error) => console.error('Failed to load required parts:', error));
+  }, [id]);
 
   const [billForm, setBillForm] = useState({
     month: 'January',
@@ -322,6 +337,49 @@ const ProjectDetails = () => {
     }
   };
 
+  const handleRequiredPartSubmit = async (e) => {
+    e.preventDefault();
+    if (!requiredPartForm.partName.trim()) {
+      alert('Enter a spare part name.');
+      return;
+    }
+    try {
+      const { data } = await apiClient.post(
+        `/projects/${encodeURIComponent(project.id)}/parts`,
+        {
+          partName: requiredPartForm.partName.trim(),
+          quantity: Number(requiredPartForm.quantity) || 1,
+          notes: requiredPartForm.notes.trim() || null,
+        }
+      );
+      setRequiredParts((current) => [data.part, ...current]);
+      setRequiredPartForm({ partName: '', quantity: 1, notes: '' });
+    } catch (error) {
+      alert(error?.response?.data?.error?.message || 'Could not add the required part.');
+    }
+  };
+
+  const markPartInstalled = async (partId) => {
+    try {
+      const { data } = await apiClient.patch(`/parts/${encodeURIComponent(partId)}`, {
+        status: 'INSTALLED',
+      });
+      setRequiredParts((current) => current.filter((part) => part.id !== data.part.id));
+    } catch (error) {
+      alert(error?.response?.data?.error?.message || 'Could not mark the part as installed.');
+    }
+  };
+
+  const deleteRequiredPart = async (partId) => {
+    if (!window.confirm('Delete this required part?')) return;
+    try {
+      await apiClient.delete(`/parts/${encodeURIComponent(partId)}`);
+      setRequiredParts((current) => current.filter((part) => part.id !== partId));
+    } catch (error) {
+      alert(error?.response?.data?.error?.message || 'Could not delete the required part.');
+    }
+  };
+
   const handleBillSubmit = async (e) => {
     e.preventDefault();
     const sparePartsQuantity = Number(billForm.sparePartsQuantity) || 0;
@@ -338,6 +396,13 @@ const ProjectDetails = () => {
     try {
       await dispatch(saveBillToApi({ projectId: project.id, billData })).unwrap();
       dispatch(addOrUpdateBill({ projectId: project.id, billData }));
+      if (billForm.servicingStatus === 'Complete' && installPendingPartsOnComplete) {
+        await Promise.all(requiredParts.map((part) =>
+          apiClient.patch(`/parts/${encodeURIComponent(part.id)}`, { status: 'INSTALLED' })
+        ));
+        setRequiredParts([]);
+      }
+      setInstallPendingPartsOnComplete(false);
       setShowBillModal(false);
       setShowSparePartSuggestions(false);
     } catch (error) {
@@ -389,15 +454,14 @@ const ProjectDetails = () => {
     }
 
     setIsExportingTable(true);
+    const filename = `Project_Details_${project.projectName || 'Project'}.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory().then(
+        (handle) => ({ handle }),
+        (error) => ({ error })
+      )
+      : Promise.resolve({ fallback: true });
     setTimeout(() => {
-      const filename = `Project_Details_${project.projectName || 'Project'}.pdf`;
-      const directoryHandlePromise = isOfferPdfStorageSupported()
-        ? requestOfferPdfDirectory().then(
-          (handle) => ({ handle }),
-          (error) => ({ error })
-        )
-        : Promise.resolve({ fallback: true });
-
       html2pdf()
         .set({
           margin: 5,
@@ -419,8 +483,7 @@ const ProjectDetails = () => {
           const directoryResult = await directoryHandlePromise;
           if (directoryResult.error) throw directoryResult.error;
           await saveProjectPdf(directoryResult.handle, pdf.output('blob'), {
-            companyName: project.whoseProjects || project.projectName,
-            projectId: project.id || project.projectName,
+            projectName: project.projectName,
             fileName: filename
           });
           setIsExportingTable(false);
@@ -455,7 +518,7 @@ const ProjectDetails = () => {
             className="btn btn-download-table"
             onClick={handleDownloadTablePDF}
             disabled={isExportingTable}
-            title="Choose a folder the first time; PDFs are saved under selected folder\\Company\\Project ID."
+            title="Every download asks for a folder; PDFs are saved under selected folder\\Project Name\\file."
           >
             {isExportingTable ? 'Preparing PDF...' : 'Download Table PDF'}
           </button>
@@ -464,6 +527,73 @@ const ProjectDetails = () => {
           </button>
         </div>
       </div>
+
+      <section className="required-parts-card">
+        <div className="required-parts-header">
+          <h3>Required Spare Parts</h3>
+        </div>
+
+        {isAdminOrOwner && (
+          <form className="required-part-form" onSubmit={handleRequiredPartSubmit}>
+            <input
+              type="text"
+              placeholder="Part name"
+              value={requiredPartForm.partName}
+              onChange={(event) => setRequiredPartForm((current) => ({
+                ...current,
+                partName: event.target.value,
+              }))}
+              required
+            />
+            <input
+              type="number"
+              min="1"
+              value={requiredPartForm.quantity}
+              onChange={(event) => setRequiredPartForm((current) => ({
+                ...current,
+                quantity: event.target.value,
+              }))}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Notes (optional)"
+              value={requiredPartForm.notes}
+              onChange={(event) => setRequiredPartForm((current) => ({
+                ...current,
+                notes: event.target.value,
+              }))}
+            />
+            <button type="submit" className="btn btn-make-bill">Add Required Part</button>
+          </form>
+        )}
+
+        {requiredParts.length === 0 ? (
+          <p className="required-parts-empty">No pending required parts.</p>
+        ) : (
+          <div className="required-parts-list">
+            {requiredParts.map((part) => (
+              <div className="required-part-row" key={part.id}>
+                <div>
+                  <strong>{part.partName}</strong>
+                  <span> ({part.quantity} pcs)</span>
+                  {part.notes && <small>{part.notes}</small>}
+                </div>
+                {isAdminOrOwner && (
+                  <div className="required-part-actions">
+                    <button type="button" className="btn required-part-installed" onClick={() => markPartInstalled(part.id)}>
+                      Mark Installed
+                    </button>
+                    <button type="button" className="btn required-part-delete" onClick={() => deleteRequiredPart(part.id)}>
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Main Billing Table */}
       <div
@@ -581,6 +711,20 @@ const ProjectDetails = () => {
                     <option value="Complete">Complete</option>
                   </select>
                 </div>
+
+                {requiredParts.length > 0 && (
+                  <label className="input-field">
+                    <span>Parts after completion</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <input
+                        type="checkbox"
+                        checked={installPendingPartsOnComplete}
+                        onChange={(event) => setInstallPendingPartsOnComplete(event.target.checked)}
+                      />
+                      Mark all pending required parts as installed
+                    </span>
+                  </label>
+                )}
 
                 <div className="input-field">
                   <label>Servicing Bill (৳) - Auto from previous month</label>

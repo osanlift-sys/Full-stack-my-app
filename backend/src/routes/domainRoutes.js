@@ -29,6 +29,9 @@ import {
   projectParamsSchema,
   projectQuerySchema,
   projectUpdateSchema,
+  requiredPartCreateSchema,
+  requiredPartUpdateSchema,
+  requiredPartParamsSchema,
   purchaseCreateSchema,
   purchaseQuerySchema,
   purchaseSupplierParamsSchema,
@@ -144,6 +147,21 @@ projects.patch("/:projectId", validateParams(projectParamsSchema), validateBody(
 projects.delete("/:projectId", validateParams(projectParamsSchema), async (req, res) => {
   res.json({ project: await domain.deleteProject(req.user, req.validatedParams.projectId) });
 });
+projects.post("/:projectId/parts", validateParams(projectParamsSchema), validateBody(requiredPartCreateSchema), async (req, res) => {
+  res.status(201).json({ part: await domain.createRequiredPart(req.user, req.validatedParams.projectId, req.validatedBody) });
+});
+projects.get("/:projectId/parts", validateParams(projectParamsSchema), async (req, res) => {
+  res.json({ items: await domain.listRequiredParts(req.user, req.validatedParams.projectId) });
+});
+
+const parts = Router();
+parts.use(authenticate);
+parts.patch("/:partId", validateParams(requiredPartParamsSchema), validateBody(requiredPartUpdateSchema), async (req, res) => {
+  res.json({ part: await domain.updateRequiredPart(req.user, req.validatedParams.partId, req.validatedBody) });
+});
+parts.delete("/:partId", validateParams(requiredPartParamsSchema), async (req, res) => {
+  res.json({ part: await domain.deleteRequiredPart(req.user, req.validatedParams.partId) });
+});
 
 const income = Router();
 income.use(authenticate);
@@ -201,6 +219,7 @@ purchases.delete("/:id", validateParams(idParamsSchema), async (req, res) => {
 export {
   attendance as attendanceRoutes,
   challans as challanRoutes,
+  parts as partsRoutes,
   income as incomeRoutes,
   notifications as notificationRoutes,
   payroll as payrollRoutes,

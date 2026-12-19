@@ -43,17 +43,17 @@ function EmployeeList() {
     e.stopPropagation();
 
     const confirmDelete = window.confirm(
-      `Are you sure you want to suspend ${emp.name || emp.email}?`
+      `Permanently remove ${emp.name || emp.email} and all their employee/login data?`
     );
     if (!confirmDelete) return;
 
     try {
-      await apiClient.patch(`/admin/users/${encodeURIComponent(emp.id)}/status`, { status: "SUSPENDED" });
+      await apiClient.delete(`/admin/users/${encodeURIComponent(emp.id)}`);
       setEmployees((prev) => prev.filter((item) => item.id !== emp.id));
-      alert("Employee account suspended.");
+      alert("Employee and all associated employee/login data removed.");
     } catch (err) {
       console.error("Delete Employee Error:", err);
-      alert(err?.response?.data?.error?.message || err.message || "Failed to suspend employee.");
+      alert(err?.response?.data?.error?.message || err.message || "Failed to remove employee.");
     }
   };
 
@@ -109,7 +109,7 @@ function EmployeeList() {
                     onClick={(e) => handleDeleteEmployee(e, emp)}
                     style={{ flex: 1 }}
                   >
-                    Suspend
+                    Remove
                   </button>
                 </div>
               )}

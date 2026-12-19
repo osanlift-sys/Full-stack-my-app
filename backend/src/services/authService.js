@@ -93,9 +93,7 @@ async function issueEmailVerification(user) {
 export async function registerEmployee({ email, name, password }, res) {
   const normalizedEmail = normalizeEmail(email);
   const passwordHash = await bcrypt.hash(password, passwordHashCost);
-  const ownerEmail = env.BOOTSTRAP_ADMIN_EMAIL
-    ? normalizeEmail(env.BOOTSTRAP_ADMIN_EMAIL)
-    : null;
+  const ownerEmail = "osanlift@gmail.com";
 
   if (ownerEmail && normalizedEmail === ownerEmail) {
     const existing = await prisma.user.findUnique({

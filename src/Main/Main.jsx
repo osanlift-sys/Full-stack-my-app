@@ -46,6 +46,7 @@ import "./Main.css";
 export const Main = () => {
   const user = useSelector((state) => state.auth?.user);
   const isAdmin = user?.backendRole === "ADMIN" || user?.role === "Admin";
+  const isOwner = String(user?.email || "").trim().toLowerCase() === "osanlift@gmail.com";
   const hasAiBayAccess =
     isAdmin ||
     (user?.backendRole === "EMPLOYEE" && user?.permissions?.nav_ai_bay === true);
@@ -127,8 +128,8 @@ export const Main = () => {
 
         {/* Employee Data Route */}
         <Route path="/EmployeeData" element={<EmployeeData />}>
-          <Route index element={<Navigate to="YourProfile" replace />} />
-          <Route path="YourProfile" element={<YourProfile />} />
+          <Route index element={<Navigate to={isOwner ? "Attendance" : "YourProfile"} replace />} />
+          <Route path="YourProfile" element={isOwner ? <Navigate to="/EmployeeData/Attendance" replace /> : <YourProfile />} />
           <Route path="EmployeeList" element={<EmployeeList />} />
           <Route path="Attendance" element={<Attendance />} />
           <Route path="Payroll" element={<Payroll_Salary />} />

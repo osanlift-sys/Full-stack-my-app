@@ -10,6 +10,11 @@ import {
   setSelectedWhoseProject,
   updateProjectLocal
 } from '../Fetures/Inventory/ProjectsSlice';
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePdfToSelectedFolder,
+} from '../utils/offerPdfStorage';
 import './Summery.css';
 
 const monthsList = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -214,9 +219,13 @@ const Summery = () => {
 
     setTimeout(() => {
       const element = tableRef.current;
+      const filename = `Project_Summary_${activeSelectedMonth}.pdf`;
+      const directoryHandlePromise = isOfferPdfStorageSupported()
+        ? requestOfferPdfDirectory()
+        : null;
       const pdfOptions = {
         margin: [8, 8, 8, 8],
-        filename: `Project_Summary_${activeSelectedMonth}.pdf`,
+        filename,
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1280 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
@@ -225,8 +234,18 @@ const Summery = () => {
       html2pdf()
         .set(pdfOptions)
         .from(element)
-        .save()
-        .then(() => {
+        .toPdf()
+        .get('pdf')
+        .then(async (pdf) => {
+          if (!isOfferPdfStorageSupported()) {
+            pdf.save(filename);
+            setIsPdfPrinting(false);
+            return;
+          }
+          const rootHandle = await directoryHandlePromise;
+          await savePdfToSelectedFolder(rootHandle, pdf.output('blob'), {
+            fileName: filename,
+          });
           setIsPdfPrinting(false);
         })
         .catch((err) => {

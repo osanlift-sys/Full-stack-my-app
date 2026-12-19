@@ -272,6 +272,9 @@ function TotalPurchase() {
     setActionError("");
     const safeSupplierName = activeSupplier.replace(/[^a-z0-9-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supplier";
     const fileName = `Purchase_Supplier_Details_${safeSupplierName}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory()
+      : null;
     try {
       const element = supplierDetailsRef.current;
       if (!element) throw new Error("Supplier purchase report is not available.");
@@ -294,7 +297,7 @@ function TotalPurchase() {
         pdf.save(fileName);
         return;
       }
-      const rootHandle = await requestOfferPdfDirectory();
+      const rootHandle = await directoryHandlePromise;
       await savePurchaseSupplierPdf(rootHandle, pdf.output("blob"), {
         supplierName: activeSupplier,
         fileName,
@@ -330,7 +333,7 @@ function TotalPurchase() {
             <button
               type="button"
               className={styles.pdfButton}
-              title="Choose a folder the first time; PDFs are saved under selected folder\\supplier name."
+              title="Every download asks for a folder; PDFs are saved under selected folder\\client name\\file."
               onClick={downloadSupplierPdf}
               disabled={isGeneratingPdf || selectedTransactions.length === 0}
             >

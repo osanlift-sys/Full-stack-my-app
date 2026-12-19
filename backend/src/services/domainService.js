@@ -457,6 +457,10 @@ export async function deleteChallan(user, id) {
 const projectInclude = {
   company: { select: { id: true, name: true } },
   billList: { orderBy: { servicingDate: "desc" } },
+  requiredParts: {
+    where: { status: "PENDING" },
+    orderBy: { createdAt: "desc" },
+  },
 };
 function serializeProject(project) {
   return {
@@ -464,6 +468,7 @@ function serializeProject(project) {
     company: project.company, status: project.status, liftQuantity: project.liftQuantity,
     servicingDate: project.servicingDate?.toISOString() || null, legacyData: project.legacyData,
     serviceRecords: project.billList?.map(serializeServiceRecord),
+    requiredParts: project.requiredParts?.map(serializeRequiredPart) || [],
     createdAt: project.createdAt.toISOString(), updatedAt: project.updatedAt.toISOString(),
   };
 }
@@ -484,6 +489,17 @@ async function assertProjectVisible(user, projectId) {
     const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
     if (!project) throw new ApiError(404, "PROJECT_NOT_FOUND", "Project not found.");
   }
+}
+function serializeRequiredPart(part) {
+  return {
+    id: part.id,
+    projectId: part.projectId,
+    partName: part.partName,
+    quantity: part.quantity,
+    notes: part.notes,
+    status: part.status,
+    createdAt: part.createdAt.toISOString(),
+  };
 }
 export async function listProjects(user, filters) {
   if (user.role === "EMPLOYEE") assertProjectReadAccess(user);
@@ -589,6 +605,63 @@ export async function deleteServiceRecord(user, projectId, recordId) {
     });
   });
   return { id: recordId, projectId };
+}
+
+export async function createRequiredPart(user, projectId, data) {
+  requirePermission(user, "projects_action_update", "projects_action_save");
+  await assertProjectVisible(user, projectId);
+  const part = await prisma.requiredPart.create({
+    data: {
+      projectId,
+      partName: data.partName,
+      quantity: data.quantity ?? 1,
+      notes: data.notes || null,
+      status: "PENDING",
+    },
+  });
+  return serializeRequiredPart(part);
+}
+
+export async function listRequiredParts(user, projectId) {
+  if (user.role === "EMPLOYEE") assertProjectReadAccess(user);
+  await assertProjectVisible(user, projectId);
+  const parts = await prisma.requiredPart.findMany({
+    where: { projectId, status: "PENDING" },
+    orderBy: { createdAt: "desc" },
+  });
+  return parts.map(serializeRequiredPart);
+}
+
+export async function updateRequiredPart(user, partId, data) {
+  requirePermission(user, "projects_action_update");
+  const existing = await prisma.requiredPart.findUnique({
+    where: { id: partId },
+    select: { id: true, projectId: true },
+  });
+  if (!existing) throw new ApiError(404, "REQUIRED_PART_NOT_FOUND", "Required part not found.");
+  await assertProjectVisible(user, existing.projectId);
+  const part = await prisma.requiredPart.update({
+    where: { id: partId },
+    data: {
+      ...(data.partName !== undefined ? { partName: data.partName } : {}),
+      ...(data.quantity !== undefined ? { quantity: data.quantity } : {}),
+      ...(data.notes !== undefined ? { notes: data.notes || null } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {}),
+    },
+  });
+  return serializeRequiredPart(part);
+}
+
+export async function deleteRequiredPart(user, partId) {
+  requirePermission(user, "projects_action_update", "projects_action_delete");
+  const existing = await prisma.requiredPart.findUnique({
+    where: { id: partId },
+    select: { id: true, projectId: true },
+  });
+  if (!existing) throw new ApiError(404, "REQUIRED_PART_NOT_FOUND", "Required part not found.");
+  await assertProjectVisible(user, existing.projectId);
+  await prisma.requiredPart.delete({ where: { id: partId } });
+  return { id: partId };
 }
 
 export async function deleteProject(user, projectId) {

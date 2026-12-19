@@ -64,15 +64,6 @@ export const requestOfferPdfDirectory = () => {
     );
   }
 
-  if (rootDirectoryHandle) {
-    return rootDirectoryHandle.requestPermission({ mode: 'readwrite' }).then((permission) => {
-      if (permission !== 'granted') {
-        throw new Error('Folder access was not granted. Please allow access and try again.');
-      }
-      return rootDirectoryHandle;
-    });
-  }
-
   return window.showDirectoryPicker({ id: 'offer-pdf-root', mode: 'readwrite' }).then(async (handle) => {
     userSelectedDirectory = true;
     rootDirectoryHandle = handle;
@@ -176,14 +167,10 @@ export const saveInvoicePdf = async (
 export const saveProjectPdf = async (
   rootHandle,
   blob,
-  { companyName, projectId, fileName }
+  { projectName, fileName }
 ) => {
-  const companyDirectory = await rootHandle.getDirectoryHandle(
-    safeName(companyName, 'Unknown Company'),
-    { create: true }
-  );
-  const projectDirectory = await companyDirectory.getDirectoryHandle(
-    safeName(projectId, 'Unknown Project'),
+  const projectDirectory = await rootHandle.getDirectoryHandle(
+    safeName(projectName, 'Unknown Project'),
     { create: true }
   );
   await writePdfFile(projectDirectory, blob, fileName);
@@ -192,17 +179,21 @@ export const saveProjectPdf = async (
 export const saveServicingDocumentPdf = async (
   rootHandle,
   blob,
-  { companyName, projectId, fileName }
+  { projectName, monthName, companyName, projectId, fileName }
 ) => {
-  const companyDirectory = await rootHandle.getDirectoryHandle(
-    safeName(companyName, 'Unknown Company'),
+  const projectDirectory = await rootHandle.getDirectoryHandle(
+    safeName(projectName || projectId || companyName, 'Unknown Project'),
     { create: true }
   );
-  const projectDirectory = await companyDirectory.getDirectoryHandle(
-    safeName(projectId, 'Unknown Project'),
+  if (!monthName) {
+    await writePdfFile(projectDirectory, blob, fileName);
+    return;
+  }
+  const monthDirectory = await projectDirectory.getDirectoryHandle(
+    safeName(monthName, 'Unknown Month'),
     { create: true }
   );
-  await writePdfFile(projectDirectory, blob, fileName);
+  await writePdfFile(monthDirectory, blob, fileName);
 };
 
 export const savePurchaseSupplierPdf = async (
@@ -215,4 +206,27 @@ export const savePurchaseSupplierPdf = async (
     { create: true }
   );
   await writePdfFile(supplierDirectory, blob, fileName);
+};
+
+export const savePdfToSelectedFolder = async (
+  rootHandle,
+  blob,
+  { fileName }
+) => {
+  await writePdfFile(rootHandle, blob, fileName);
+};
+
+export const savePdfToMonthFolder = async (
+  rootHandle,
+  blob,
+  { monthName, fileName }
+) => {
+  const normalizedMonth = String(monthName || 'Unknown Month')
+    .trim()
+    .split(/\s+/)[0];
+  const monthDirectory = await rootHandle.getDirectoryHandle(
+    safeName(normalizedMonth, 'Unknown Month'),
+    { create: true }
+  );
+  await writePdfFile(monthDirectory, blob, fileName);
 };

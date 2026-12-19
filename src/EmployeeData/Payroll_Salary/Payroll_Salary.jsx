@@ -6,6 +6,11 @@ import {
   setSelectedMonth,
   updateEmployeeSalaryDetails,
 } from "../../Fetures/Inventory/payrollSlice";
+import {
+  isOfferPdfStorageSupported,
+  requestOfferPdfDirectory,
+  savePdfToMonthFolder,
+} from "../../utils/offerPdfStorage";
 import styles from "./Payroll_Salary.module.css";
 
 const Payroll_Salary = () => {
@@ -55,9 +60,14 @@ const Payroll_Salary = () => {
 
     element.classList.add("is-pdf-exporting");
 
+    const filename = `Salary_Sheet_${selectedMonth.replace(/\s+/g, "_")}.pdf`;
+    const directoryHandlePromise = isOfferPdfStorageSupported()
+      ? requestOfferPdfDirectory()
+      : null;
+
     const opt = {
       margin: [5, 2, 5, 2],
-      filename: `Salary_Sheet_${selectedMonth.replace(/\s+/g, "_")}.pdf`,
+      filename,
       image: { type: "jpeg", quality: 1.0 },
       html2canvas: { 
         scale: 2, 
@@ -70,11 +80,33 @@ const Payroll_Salary = () => {
     };
 
     try {
-      await html2pdf().set(opt).from(element).save();
+      const pdf = await html2pdf().set(opt).from(element).toPdf().get("pdf");
+      if (!isOfferPdfStorageSupported()) {
+        pdf.save(filename);
+      } else {
+        const rootHandle = await directoryHandlePromise;
+        await savePdfToMonthFolder(rootHandle, pdf.output("blob"), {
+          monthName: selectedMonth,
+          fileName: filename,
+        });
+      }
     } catch (err) {
       console.error("PDF generation failed:", err);
-      opt.jsPDF.format = "letter";
-      await html2pdf().set(opt).from(element).save();
+      try {
+        opt.jsPDF.format = "letter";
+        const pdf = await html2pdf().set(opt).from(element).toPdf().get("pdf");
+        if (!isOfferPdfStorageSupported()) {
+          pdf.save(filename);
+        } else {
+          const rootHandle = await directoryHandlePromise;
+          await savePdfToMonthFolder(rootHandle, pdf.output("blob"), {
+            monthName: selectedMonth,
+            fileName: filename,
+          });
+        }
+      } catch (fallbackError) {
+        console.error("PDF fallback generation failed:", fallbackError);
+      }
     } finally {
       element.classList.remove("is-pdf-exporting");
       setIsGeneratingPdf(false);

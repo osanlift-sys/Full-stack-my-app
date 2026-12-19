@@ -22,6 +22,7 @@ import reportRoutes from "./routes/reportRoutes.js";
 import {
   attendanceRoutes,
   challanRoutes,
+  partsRoutes,
   incomeRoutes,
   notificationRoutes,
   payrollRoutes,
@@ -110,6 +111,7 @@ app.use("/api/v1/attendance", attendanceRoutes);
 app.use("/api/v1/payroll", payrollRoutes);
 app.use("/api/v1/challans", challanRoutes);
 app.use("/api/v1/projects", projectRoutes);
+app.use("/api/v1/parts", partsRoutes);
 app.use("/api/v1/income", incomeRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/purchases", purchaseRoutes);

@@ -8,6 +8,7 @@ const projectFromApi = (project) => {
     ...legacy,
     id: project.id,
     projectName: project.projectName,
+    requiredParts: Array.isArray(project.requiredParts) ? project.requiredParts : [],
     liftQty: project.liftQuantity ?? legacy.liftQty ?? 1,
     servicingDate: project.servicingDate || legacy.servicingDate || "",
     billList: (project.serviceRecords || []).map((record) => ({
