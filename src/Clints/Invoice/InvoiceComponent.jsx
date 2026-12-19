@@ -494,11 +494,11 @@ const InvoiceComponent = () => {
       )
       : Promise.resolve({ fallback: true });
     const invoiceId =
+      editableHeader.invoiceNo ||
       activeBillIds?.billId ||
       activeBillIds?.salesId ||
       manualInvoice?.id ||
       challanData?.id ||
-      editableHeader.invoiceNo ||
       'Draft';
     const filename = `Invoice_Bill_${editableHeader.invoiceNo || 'Draft'}.pdf`;
     setIsPdfPrinting(true);

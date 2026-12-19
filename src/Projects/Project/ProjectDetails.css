@@ -75,6 +75,48 @@
   color: #991b1b;
 }
 
+.installed-parts-modal-section {
+  grid-column: 1 / -1;
+  border: 1px solid #fdba74;
+  background: #fff7ed;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.installed-parts-modal-section h4 {
+  margin: 0 0 10px;
+  color: #9a3412;
+}
+
+.installed-part-modal-row {
+  display: grid;
+  grid-template-columns: 1fr 180px auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.installed-part-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.installed-part-modal-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.installed-part-modal-row input {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+}
+
 @media (max-width: 760px) {
   .required-part-form {
     grid-template-columns: 1fr;

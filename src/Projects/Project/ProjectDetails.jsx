@@ -62,6 +62,7 @@ const ProjectDetails = () => {
     notes: '',
   });
   const [installPendingPartsOnComplete, setInstallPendingPartsOnComplete] = useState(false);
+  const [installedPartsSelection, setInstalledPartsSelection] = useState([]);
 
   useEffect(() => {
     if (!id) return;
@@ -190,6 +191,8 @@ const ProjectDetails = () => {
         servicingStatus: 'Pending'
       });
     }
+    setInstalledPartsSelection([]);
+    setInstallPendingPartsOnComplete(false);
     setShowBillModal(true);
   };
 
@@ -359,15 +362,26 @@ const ProjectDetails = () => {
     }
   };
 
-  const markPartInstalled = async (partId) => {
-    try {
-      const { data } = await apiClient.patch(`/parts/${encodeURIComponent(partId)}`, {
-        status: 'INSTALLED',
-      });
-      setRequiredParts((current) => current.filter((part) => part.id !== data.part.id));
-    } catch (error) {
-      alert(error?.response?.data?.error?.message || 'Could not mark the part as installed.');
-    }
+  const markPartInstalled = (part) => {
+    setInstalledPartsSelection((current) => {
+      if (current.some((item) => item.partId === part.id)) return current;
+      return [
+        ...current,
+        {
+          partId: part.id,
+          partName: part.partName,
+          quantity: Number(part.quantity) || 1,
+          unitPrice: '',
+        },
+      ];
+    });
+    setInstallPendingPartsOnComplete(false);
+    setBillForm((previousForm) => ({
+      ...previousForm,
+      month: previousForm.month || monthsList[new Date().getMonth()],
+      servicingStatus: 'Complete',
+    }));
+    setShowBillModal(true);
   };
 
   const deleteRequiredPart = async (partId) => {
@@ -382,13 +396,30 @@ const ProjectDetails = () => {
 
   const handleBillSubmit = async (e) => {
     e.preventDefault();
-    const sparePartsQuantity = Number(billForm.sparePartsQuantity) || 0;
+    const sparePartsQuantity = installedPartsSelection.length > 0
+      ? installedPartsSelection.reduce((total, part) => total + (Number(part.quantity) || 0), 0)
+      : (Number(billForm.sparePartsQuantity) || 0);
+    const installedPartsTotal = installedPartsSelection.reduce(
+      (total, part) => total + ((Number(part.quantity) || 0) * (Number(part.unitPrice) || 0)),
+      0
+    );
+    if (installedPartsSelection.length > 0 && installedPartsSelection.some((part) =>
+      Number(part.quantity) < 1 || Number(part.unitPrice) <= 0
+    )) {
+      alert('Enter a valid quantity and unit price for every selected installed part.');
+      return;
+    }
 
     const billData = {
       ...billForm,
       sparePartsQuantity,
       sparePartsUnitPrice: Number(billForm.sparePartsUnitPrice) || 0,
-      sparePartsBill: Number(billForm.sparePartsBill) || 0,
+      sparePartsName: installedPartsSelection.length > 0
+        ? installedPartsSelection.map((part) => `${part.partName} x ${part.quantity}`).join(', ')
+        : billForm.sparePartsName,
+      sparePartsBill: installedPartsSelection.length > 0
+        ? installedPartsTotal
+        : (Number(billForm.sparePartsBill) || 0),
       sparePartsStockDeducted: Boolean(billForm.sparePartsStockId && sparePartsQuantity > 0),
     };
 
@@ -396,6 +427,15 @@ const ProjectDetails = () => {
     try {
       await dispatch(saveBillToApi({ projectId: project.id, billData })).unwrap();
       dispatch(addOrUpdateBill({ projectId: project.id, billData }));
+      if (installedPartsSelection.length > 0) {
+        await Promise.all(installedPartsSelection.map((part) =>
+          apiClient.patch(`/parts/${encodeURIComponent(part.partId)}`, { status: 'INSTALLED' })
+        ));
+        setRequiredParts((current) => current.filter(
+          (part) => !installedPartsSelection.some((selected) => selected.partId === part.id)
+        ));
+        setInstalledPartsSelection([]);
+      }
       if (billForm.servicingStatus === 'Complete' && installPendingPartsOnComplete) {
         await Promise.all(requiredParts.map((part) =>
           apiClient.patch(`/parts/${encodeURIComponent(part.id)}`, { status: 'INSTALLED' })
@@ -581,7 +621,7 @@ const ProjectDetails = () => {
                 </div>
                 {isAdminOrOwner && (
                   <div className="required-part-actions">
-                    <button type="button" className="btn required-part-installed" onClick={() => markPartInstalled(part.id)}>
+                    <button type="button" className="btn required-part-installed" onClick={() => markPartInstalled(part)}>
                       Mark Installed
                     </button>
                     <button type="button" className="btn required-part-delete" onClick={() => deleteRequiredPart(part.id)}>
@@ -724,6 +764,60 @@ const ProjectDetails = () => {
                       Mark all pending required parts as installed
                     </span>
                   </label>
+                )}
+
+                {installedPartsSelection.length > 0 && (
+                  <div className="installed-parts-modal-section">
+                    <h4>Selected Installed Parts</h4>
+                    {installedPartsSelection.map((part) => (
+                      <div className="installed-part-modal-row" key={part.partId}>
+                        <div className="installed-part-info">
+                          <strong>{part.partName}</strong>
+                          <label>
+                            Quantity
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={part.quantity}
+                              onChange={(event) => setInstalledPartsSelection((current) =>
+                                current.map((item) => item.partId === part.partId
+                                  ? { ...item, quantity: event.target.value }
+                                  : item
+                                )
+                              )}
+                              required
+                            />
+                          </label>
+                        </div>
+                        <label>
+                          Unit Price (৳)
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={part.unitPrice}
+                            onChange={(event) => setInstalledPartsSelection((current) =>
+                              current.map((item) => item.partId === part.partId
+                                ? { ...item, unitPrice: event.target.value }
+                                : item
+                              )
+                            )}
+                            required
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn required-part-delete"
+                          onClick={() => setInstalledPartsSelection((current) =>
+                            current.filter((item) => item.partId !== part.partId)
+                          )}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 <div className="input-field">
